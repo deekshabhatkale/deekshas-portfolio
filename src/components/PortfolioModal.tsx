@@ -743,257 +743,704 @@ function SimsBuildsStackView({ builds }: { builds: SimsBuild[] }) {
   );
 }
 
-function LaptopProjectsView({ projects }: { projects: ProjectItem[] }) {
-  const [active, setActive] = useState<ProjectItem>(projects[0]);
-  const [needs, setNeeds] = useState({ Energy: 82, Focus: 91, Social: 64, Creativity: 96 });
-  const [ringTapped, setRingTapped] = useState(false);
+function ProjectMiniCanvas({ simType }: { simType: ProjectItem['simType'] }) {
+  const ref = useRef<HTMLCanvasElement | null>(null);
+
+  useEffect(() => {
+    const c = ref.current;
+    if (!c) return;
+    const ctx = c.getContext('2d');
+    if (!ctx) return;
+    const w = c.width;
+    const h = c.height;
+
+    // Deep studio background
+    const bg = ctx.createLinearGradient(0, 0, w, h);
+    bg.addColorStop(0, '#181416');
+    bg.addColorStop(1, '#2b1e1a');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, w, h);
+
+    if (simType === 'sims') {
+      // Glowing miniature green diamond + live LCD mood bars
+      ctx.fillStyle = '#6ec274';
+      ctx.beginPath();
+      ctx.moveTo(w / 2, 18);
+      ctx.lineTo(w / 2 + 16, 44);
+      ctx.lineTo(w / 2, 70);
+      ctx.lineTo(w / 2 - 16, 44);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.28)';
+      ctx.beginPath();
+      ctx.moveTo(w / 2, 18);
+      ctx.lineTo(w / 2 + 16, 44);
+      ctx.lineTo(w / 2, 44);
+      ctx.closePath();
+      ctx.fill();
+
+      [0.86, 0.94, 0.68, 0.98].forEach((val, i) => {
+        const y = 84 + i * 16;
+        ctx.fillStyle = 'rgba(255,255,255,0.12)';
+        ctx.fillRect(22, y, w - 44, 7);
+        ctx.fillStyle = val > 0.72 ? '#78b882' : '#e6a259';
+        ctx.fillRect(22, y, (w - 44) * val, 7);
+      });
+    } else if (simType === 'cyberdeck') {
+      // Mini dark terminal & hardware grid
+      ctx.strokeStyle = 'rgba(232,164,92,0.35)';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(14, 18, w - 28, h - 36);
+      ctx.fillStyle = '#111417';
+      ctx.fillRect(16, 20, w - 32, h - 40);
+      ctx.fillStyle = '#7ec896';
+      ctx.font = 'bold 11px "JetBrains Mono", monospace';
+      ctx.fillText('pi@deck:~$', 26, 44);
+      ctx.fillStyle = '#d8cbb8';
+      ctx.fillText('UPS 89%', 26, 66);
+      ctx.fillText('DSI 800×480', 26, 86);
+      ctx.fillStyle = '#e8b679';
+      ctx.fillText('SERIAL OK', 26, 108);
+      ctx.fillStyle = '#e8b679';
+      ctx.fillRect(26, 120, 48, 5);
+    } else if (simType === 'aibuddy') {
+      // Audio voice waveform orb
+      const glow = ctx.createRadialGradient(w / 2, h / 2 - 6, 4, w / 2, h / 2 - 6, 52);
+      glow.addColorStop(0, 'rgba(246,184,108,0.65)');
+      glow.addColorStop(1, 'transparent');
+      ctx.fillStyle = glow;
+      ctx.fillRect(0, 0, w, h);
+
+      const bars = [14, 28, 44, 62, 48, 72, 46, 30, 52, 24, 16];
+      bars.forEach((bh, i) => {
+        ctx.fillStyle = i % 2 === 0 ? '#f4c88c' : '#d98a5f';
+        ctx.fillRect(20 + i * 10, h / 2 - bh / 2, 5, bh);
+      });
+    } else {
+      // Concentric NFC RF coil ring
+      [52, 40, 28, 16].forEach((r, i) => {
+        ctx.strokeStyle = i === 1 ? '#f4c486' : 'rgba(232,164,92,0.45)';
+        ctx.lineWidth = i === 1 ? 3.5 : 1.8;
+        ctx.beginPath();
+        ctx.arc(w / 2, h / 2, r, 0, Math.PI * 2);
+        ctx.stroke();
+      });
+      ctx.fillStyle = '#f4c486';
+      ctx.font = 'bold 11px "JetBrains Mono", monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText('NFC', w / 2, h / 2 + 4);
+    }
+  }, [simType]);
 
   return (
-    <div className="overflow-hidden rounded-xl border border-[#f2d0a4]/20 bg-[#141114]">
-      {/* Desktop workspace grid */}
-      <div className="grid min-h-[420px] grid-cols-1 lg:grid-cols-12">
-        {/* Sidebar App List */}
-        <div className="border-b border-white/10 bg-[#1a1518] p-4 lg:col-span-4 lg:border-b-0 lg:border-r">
-          <div className="mb-3 text-xs font-medium text-[#bba590]">Builds & Prototypes</div>
-          <div className="space-y-2">
-            {projects.map((p) => (
-              <button
-                key={p.id}
-                type="button"
-                onClick={() => {
-                  studioAudio.playInteract();
-                  setActive(p);
-                  setRingTapped(false);
-                }}
-                className={`w-full rounded-lg border px-3.5 py-3 text-left transition-colors ${
-                  active.id === p.id
-                    ? 'border-[#e8a45c]/55 bg-[#2d211b] text-[#f7ead9]'
-                    : 'border-transparent bg-transparent text-[#c2ac96] hover:bg-white/5'
-                }`}
+    <canvas
+      ref={ref}
+      width={148}
+      height={156}
+      className="h-full w-full rounded-[4px] object-cover"
+    />
+  );
+}
+
+function LaptopFolderCarouselView({ projects }: { projects: ProjectItem[] }) {
+  const [activeIdx, setActiveIdx] = useState(0);
+  const count = projects.length;
+
+  const stepNext = useCallback(() => {
+    studioAudio.playPageFlip();
+    setActiveIdx((i) => (i + 1) % count);
+  }, [count]);
+
+  const stepPrev = useCallback(() => {
+    studioAudio.playPageFlip();
+    setActiveIdx((i) => (i - 1 + count) % count);
+  }, [count]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        stepNext();
+      } else if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        stepPrev();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [stepNext, stepPrev]);
+
+  const getRelativeOffset = (index: number) => {
+    let diff = index - activeIdx;
+    if (diff > count / 2) diff -= count;
+    if (diff < -count / 2) diff += count;
+    return diff;
+  };
+
+  return (
+    <div
+      className="animate-pickup flex h-full w-full flex-col items-center justify-center gap-7"
+      onClick={(e) => e.stopPropagation()}
+    >
+      {/* Gliding Manila Folder & Clipped Project Card Carousel */}
+      <div className="relative flex h-[500px] w-full max-w-[1160px] items-center justify-center overflow-visible sm:h-[540px]">
+        {projects.map((project, idx) => {
+          const offset = getRelativeOffset(idx);
+          const isCenter = offset === 0;
+          const isVisible = Math.abs(offset) <= 1;
+          const refNo = String(idx + 1).padStart(3, '0');
+
+          const translateX = offset === 0 ? '0%' : offset < 0 ? '-106%' : '106%';
+          const scale = isCenter ? 1 : 0.78;
+          const rotateDeg = offset === 0 ? -1.4 : offset < 0 ? -6.5 : 5.5;
+          const zIndex = isCenter ? 30 : 12;
+
+          const folderInner = (
+            <div className="relative h-[438px] w-[336px] select-none sm:h-[472px] sm:w-[374px]">
+              {/* Stacked archival divider tabs peeking out behind right edge */}
+              <div
+                className="pointer-events-none absolute -right-[18px] top-[14px] h-[404px] w-[96%] rounded-r-[10px] shadow-md sm:h-[434px]"
+                style={{ backgroundColor: '#c9c4be', transform: 'rotate(2.2deg)' }}
               >
-                <div className="font-medium text-sm">{p.shortName}</div>
-                <div className="mt-0.5 text-[11px] text-[#a68f7b]">
-                  {p.category} · <span className="font-mono-data">{p.year}</span>
-                </div>
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* Active Window Pane */}
-        <div className="flex flex-col justify-between p-6 lg:col-span-8">
-          <div className="space-y-5">
-            <div>
-              <div className="flex flex-wrap items-center gap-2 text-xs text-[#cfa477]">
-                <span>{active.category}</span>
-                <span aria-hidden="true">·</span>
-                <span className="font-mono-data">{active.year}</span>
-                <span aria-hidden="true">·</span>
-                <span>{active.stack}</span>
+                <div className="absolute -right-[11px] top-[120px] h-[64px] w-[14px] rounded-r-[5px] bg-[#b5b0a8]" />
               </div>
-              <h3 className="mt-2 font-display text-2xl font-semibold text-[#f7ead9]">
-                {active.name}
-              </h3>
-              <p className="mt-2.5 max-w-2xl text-sm leading-relaxed text-[#cbb6a0]">
-                {active.summary}
-              </p>
-            </div>
+              <div
+                className="pointer-events-none absolute -right-[10px] top-[6px] h-[420px] w-[97%] rounded-r-[10px] shadow-md sm:h-[452px]"
+                style={{ backgroundColor: '#ddd4cc', transform: 'rotate(1.1deg)' }}
+              >
+                <div className="absolute -right-[10px] top-[186px] h-[58px] w-[12px] rounded-r-[5px] bg-[#cbbab0]" />
+              </div>
 
-            {/* Interactive Simulation Panel */}
-            <div className="rounded-lg border border-[#f2d0a4]/16 bg-[#1e1717] p-4">
-              {active.simType === 'sims' && (
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-medium text-[#eed7bb]">Live LCD Hairclip Needs Preview</span>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setNeeds({ Energy: 98, Focus: 95, Social: 84, Creativity: 100 })
-                      }
-                      className="rounded-md bg-[#3c2d1f] px-3 py-1 text-xs font-medium text-[#f5ce9b] hover:bg-[#523d29]"
-                    >
-                      Refill Needs
-                    </button>
-                  </div>
-                  <div className="grid grid-cols-2 gap-3 text-xs">
-                    {Object.entries(needs).map(([k, v]) => (
-                      <div key={k} className="space-y-1.5">
-                        <div className="flex justify-between text-[#d7c4af]">
-                          <span>{k}</span>
-                          <span className="font-mono-data">{v}%</span>
-                        </div>
-                        <div className="h-2 overflow-hidden rounded-full bg-white/10">
-                          <div
-                            className="h-full rounded-full transition-all duration-300"
-                            style={{
-                              width: `${v}%`,
-                              backgroundColor: v > 70 ? '#78a87e' : '#e6a259',
-                            }}
-                          />
-                        </div>
-                      </div>
-                    ))}
-                  </div>
+              {/* Front Kraft Manila Folder with Right Die-Cut Tab */}
+              <div
+                className="relative h-full w-full rounded-[9px] shadow-[0_34px_80px_rgba(0,0,0,0.72),0_10px_24px_rgba(0,0,0,0.45)]"
+                style={{
+                  background:
+                    'linear-gradient(155deg, #e2d1b3 0%, #d4be9b 58%, #c1a882 100%)',
+                }}
+              >
+                {/* Right folder tab */}
+                <div
+                  className="pointer-events-none absolute -right-[13px] top-[88px] h-[112px] w-[18px] rounded-r-[8px]"
+                  style={{
+                    background: 'linear-gradient(180deg, #dac7a6 0%, #c8b08a 100%)',
+                    boxShadow: '4px 4px 10px rgba(0,0,0,0.22)',
+                  }}
+                />
+                {/* Subtle upper paperclip accent */}
+                <div
+                  className="pointer-events-none absolute right-[58px] -top-[8px] h-[34px] w-[12px] rounded-full border-[2px] border-[#b79a8c]/75"
+                  style={{ transform: 'rotate(5deg)' }}
+                />
+
+                {/* Bottom-Right Bold Folder Title Stamp (mirrors MINI PORTFOLIO aesthetic) */}
+                <div className="absolute bottom-[36px] right-[26px] left-[26px] flex flex-col items-end text-right">
+                  <h3
+                    className="font-display text-[29px] font-bold uppercase leading-[0.94] tracking-tight text-[#3a2519] sm:text-[33px]"
+                    style={{ transform: 'rotate(-2deg)' }}
+                  >
+                    {project.shortName}
+                  </h3>
+                  <div className="mt-1.5 h-[2px] w-[158px] bg-[#3a2519]/55" />
                 </div>
-              )}
 
-              {active.simType === 'cyberdeck' && (
-                <div className="font-mono-data space-y-1 text-xs leading-relaxed text-[#a9d1a9]">
-                  <div>pi@dusk-deck:~$ neofetch --compact</div>
-                  <div className="text-[#d7cbb8]">Display: 4.3" DSI Touch (800×480)</div>
-                  <div className="text-[#d7cbb8]">Battery: Dual 18650 UPS · 89% (4h 12m remaining)</div>
-                  <div className="text-[#e8b679]">Status: Ready for field serial debugging</div>
-                </div>
-              )}
-
-              {active.simType === 'aibuddy' && (
-                <div className="space-y-2.5 text-xs">
-                  <div className="font-medium text-[#eed7bb]">Whisper → Note Cleanup → MongoDB Sync</div>
-                  <div className="rounded bg-[#141010] p-2.5 text-[#c9b39d]">
-                    Spoken: “check esp32 deep sleep current tomorrow and finish the autumn essay draft”
-                  </div>
-                  <div className="rounded bg-[#1c261d] p-2.5 text-[#c7dec8]">
-                    Synced Note: 1. Measure ESP32 deep-sleep draw. 2. Finish autumn essay draft.
-                  </div>
-                </div>
-              )}
-
-              {active.simType === 'nfcring' && (
-                <div className="flex flex-wrap items-center justify-between gap-3 text-xs">
+                {/* Bottom-left reference footer */}
+                <div className="absolute bottom-[16px] left-[22px] right-[22px] flex items-end justify-between text-[#4c3425]">
                   <div>
-                    <div className="font-medium text-[#eed7bb]">NTAG215 Smart Ring Tap Demo</div>
-                    <div className="mt-1 text-[#b8a28d]">
-                      {ringTapped
-                        ? 'NFC handshake complete — opening digital profile & vCard.'
-                        : 'Tap preview to simulate an instant conference phone scan.'}
+                    <div className="font-mono-data text-[10px] font-semibold tracking-wider">
+                      REF. {refNo}
+                    </div>
+                    <div className="text-[10.5px] opacity-80">
+                      {project.category} · {project.year}
                     </div>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      studioAudio.playInteract();
-                      setRingTapped(true);
-                    }}
-                    className="rounded-md bg-[#3c2d1f] px-3.5 py-2 font-medium text-[#f5ce9b] hover:bg-[#523d29]"
-                  >
-                    {ringTapped ? 'Connected' : 'Simulate Tap'}
-                  </button>
+                  <span className="inline-flex items-center gap-1 text-[10.5px] font-semibold tracking-wide text-[#3a2519] opacity-80 transition-opacity group-hover:opacity-100">
+                    Open link
+                    <ExternalLink className="h-3 w-3" />
+                  </span>
                 </div>
+
+                {/* Clipped White Archival ID / Project Card on Top-Left Face */}
+                <div
+                  className="absolute left-[16px] top-[24px] w-[262px] rounded-[7px] border border-[#2f231b]/18 bg-[#f4efe7] p-3.5 text-[#2c2119] shadow-[0_14px_26px_rgba(38,24,14,0.28),inset_0_0_0_2px_rgba(255,255,255,0.65)] sm:left-[20px] sm:w-[288px] sm:p-4"
+                  style={{ transform: 'rotate(-3.6deg)' }}
+                >
+                  {/* Metallic Lobster-Clasp Lanyard Clip at Top Center-Left */}
+                  <div className="pointer-events-none absolute -top-[28px] left-[70px] flex flex-col items-center">
+                    <div className="h-[16px] w-[11px] rounded-full border-[2.5px] border-[#b7b1a9] bg-transparent shadow-sm" />
+                    <div className="-mt-[3px] h-[16px] w-[8px] rounded-[3px] bg-gradient-to-b from-[#d8d3cc] to-[#7c766e] shadow-sm" />
+                    <div className="-mt-[2px] h-[5px] w-[36px] rounded-[2px] bg-[#dcd6ce]/80 shadow-inner" />
+                  </div>
+
+                  {/* Subtle metallic pin accent on upper-left & folder right */}
+                  <div className="pointer-events-none absolute -left-[7px] top-[14px] h-[14px] w-[14px] rotate-12 rounded-[2px] bg-gradient-to-br from-[#e7e2da] to-[#8f887f] shadow-md" />
+
+                  <div className="flex items-center justify-between border-b border-[#3a2a1e]/18 pb-1.5">
+                    <span className="font-display text-[15px] font-semibold tracking-tight text-[#251a12] sm:text-[17px]">
+                      {project.shortName}
+                    </span>
+                    <span className="font-mono-data text-[9px] text-[#6d5440]">
+                      NO. {refNo}
+                    </span>
+                  </div>
+
+                  <div className="mt-2.5 grid grid-cols-12 gap-2.5">
+                    <div className="col-span-7 flex flex-col justify-between space-y-1.5">
+                      <div>
+                        <div className="text-[8.5px] uppercase tracking-[0.12em] text-[#7c6450]">
+                          Stack
+                        </div>
+                        <div className="font-hand text-[14px] leading-tight text-[#2b1f16]">
+                          {project.stack}
+                        </div>
+                      </div>
+                      <div>
+                        <div className="text-[8.5px] uppercase tracking-[0.12em] text-[#7c6450]">
+                          Brief
+                        </div>
+                        <p className="line-clamp-4 text-[10px] leading-[1.38] text-[#433326]">
+                          {project.summary}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="col-span-5 h-[108px] overflow-hidden rounded-[4px] border border-[#2c2119]/15 bg-[#1b1512] shadow-inner sm:h-[118px]">
+                      <ProjectMiniCanvas simType={project.simType} />
+                    </div>
+                  </div>
+
+                  {/* Crisp Barcode Strip */}
+                  <div className="mt-2.5 border-t border-[#3a2a1e]/14 pt-2">
+                    <div
+                      className="h-[14px] w-full opacity-75"
+                      style={{
+                        backgroundImage:
+                          'repeating-linear-gradient(90deg, #2b1f17 0px, #2b1f17 1.5px, transparent 1.5px, transparent 4px, #2b1f17 4px, #2b1f17 7px, transparent 7px, transparent 9px, #2b1f17 9px, #2b1f17 10px, transparent 10px, transparent 13px)',
+                      }}
+                    />
+                    <div className="mt-1 flex justify-between font-mono-data text-[8.5px] text-[#6d5440]">
+                      <span>REF. {refNo}</span>
+                      <span>{project.year}</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          );
+
+          return (
+            <div
+              key={project.id}
+              className="absolute transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
+              style={{
+                transform: `translateX(${translateX}) scale(${scale}) rotate(${rotateDeg}deg)`,
+                opacity: isCenter ? 1 : isVisible ? 0.56 : 0,
+                pointerEvents: isVisible ? 'auto' : 'none',
+                zIndex,
+              }}
+            >
+              {isCenter ? (
+                <a
+                  href={project.demoUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="group block cursor-pointer transition-transform duration-300 hover:-translate-y-1.5"
+                  aria-label={`Open ${project.name} in a new tab`}
+                >
+                  {folderInner}
+                </a>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => (offset < 0 ? stepPrev() : stepNext())}
+                  className="block cursor-pointer text-left transition-opacity hover:opacity-85"
+                  aria-label={`Preview ${project.name}`}
+                >
+                  {folderInner}
+                </button>
               )}
             </div>
+          );
+        })}
+      </div>
 
-            <ul className="space-y-1.5 text-xs leading-relaxed text-[#bea993]">
-              {active.highlights.map((h) => (
-                <li key={h} className="flex gap-2">
-                  <span className="text-[#e6a259]">—</span>
-                  <span>{h}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
+      <p className="text-center text-[11px] tracking-wide text-[#e5d5c1]/72">
+        Press ← → to browse · Click folder to open project · Esc to exit · {activeIdx + 1} / {count}
+      </p>
+    </div>
+  );
+}
 
-          <div className="mt-6 flex items-center justify-between border-t border-white/10 pt-4 text-xs">
-            <span className="font-mono-data text-[#9f8a75]">Build archive</span>
-            <a
-              href={active.demoUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[#e6a259] px-4 py-2 font-semibold text-[#1b120d] hover:bg-[#f0b471]"
-            >
-              Open Demo
-              <ExternalLink className="h-3.5 w-3.5" />
-            </a>
-          </div>
+interface AlbumPhotoEntry {
+  url: string;
+  dest: DestinationAlbum;
+  variant: number;
+  caption: string;
+  location: string;
+  year: string;
+  tiltDeg: number;
+}
+
+const ALBUM_PHOTOS: AlbumPhotoEntry[] = [
+  // Spread 1 · Left Page (I)
+  {
+    url: 'https://upload.wikimedia.org/wikipedia/commons/9/9c/Palolem_Beach%2C_South_Goa.jpg',
+    dest: PORTFOLIO_CONFIG.destinations[0],
+    variant: 1,
+    caption: 'Calm crescent cove & palms in South Goa',
+    location: 'Palolem Beach, Goa',
+    year: '2025',
+    tiltDeg: -1.4,
+  },
+  {
+    url: 'https://upload.wikimedia.org/wikipedia/commons/f/fa/Hoi_An_Ancient_Town%2C_Vietnam_%287090625471%29.jpg',
+    dest: PORTFOLIO_CONFIG.destinations[2],
+    variant: 0,
+    caption: 'Warm ochre walls & silk lanterns at dusk',
+    location: 'Hoi An, Vietnam',
+    year: '2026',
+    tiltDeg: 1.2,
+  },
+  // Spread 1 · Right Page (II)
+  {
+    url: 'https://images.unsplash.com/photo-1534531409543-069f6204c5b4?auto=format&fit=crop&w=1000&q=84',
+    dest: PORTFOLIO_CONFIG.destinations[1],
+    variant: 0,
+    caption: 'Monsoon mist spilling across the basalt ridge',
+    location: 'Western Ghats, Maharashtra',
+    year: '2025',
+    tiltDeg: 1.1,
+  },
+  {
+    url: 'https://images.unsplash.com/photo-1649124917562-b6ed34219364?auto=format&fit=crop&w=1000&q=84',
+    dest: PORTFOLIO_CONFIG.destinations[5],
+    variant: 0,
+    caption: 'Golden silhouette along the high tea ridge',
+    location: 'Munnar Hills, Kerala',
+    year: '2025',
+    tiltDeg: -1.3,
+  },
+  // Spread 2 · Left Page (III)
+  {
+    url: 'https://upload.wikimedia.org/wikipedia/commons/c/ca/Ha_Long_Bay%2C_Vietnam.jpg',
+    dest: PORTFOLIO_CONFIG.destinations[2],
+    variant: 1,
+    caption: 'Limestone karsts fading into emerald haze',
+    location: 'Ha Long Bay, Vietnam',
+    year: '2026',
+    tiltDeg: 1.3,
+  },
+  {
+    url: 'https://images.unsplash.com/photo-1659126574791-13313aa424bd?auto=format&fit=crop&w=1000&q=84',
+    dest: PORTFOLIO_CONFIG.destinations[6],
+    variant: 0,
+    caption: 'Illuminated royal arches after evening rain',
+    location: 'Mysore Palace, Karnataka',
+    year: '2024',
+    tiltDeg: -1.1,
+  },
+  // Spread 2 · Right Page (IV)
+  {
+    url: 'https://images.unsplash.com/photo-1683492838958-bcc64e43d19a?auto=format&fit=crop&w=1000&q=84',
+    dest: PORTFOLIO_CONFIG.destinations[5],
+    variant: 1,
+    caption: 'Low sunset fog drifting over the valleys',
+    location: 'Wayanad, Kerala',
+    year: '2025',
+    tiltDeg: -1.2,
+  },
+  {
+    url: 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=1000&q=84',
+    dest: PORTFOLIO_CONFIG.destinations[0],
+    variant: 0,
+    caption: 'Last amber waves before the sky turned violet',
+    location: 'Arabian Sea Coast',
+    year: '2025',
+    tiltDeg: 1.0,
+  },
+];
+
+function AlbumPrint({ entry }: { entry: AlbumPhotoEntry }) {
+  const [imgFailed, setImgFailed] = useState(false);
+
+  return (
+    <div
+      className="flex flex-col items-center"
+      style={{ transform: `rotate(${entry.tiltDeg}deg)` }}
+    >
+      {/* Thick matte ivory photographic print frame with archival corner mounts */}
+      <div className="relative w-full bg-[#faf6ee] p-[8px] shadow-[0_10px_22px_rgba(40,26,16,0.28),0_2px_6px_rgba(40,26,16,0.18)] sm:p-[10px]">
+        {/* Four delicate triangular dark-bronze photo-mounting corner tabs */}
+        <span
+          className="pointer-events-none absolute -left-[2px] -top-[2px] z-10 h-[18px] w-[18px] bg-[#362820]/85 shadow-sm"
+          style={{ clipPath: 'polygon(0 0, 100% 0, 0 100%)' }}
+        />
+        <span
+          className="pointer-events-none absolute -right-[2px] -top-[2px] z-10 h-[18px] w-[18px] bg-[#362820]/85 shadow-sm"
+          style={{ clipPath: 'polygon(0 0, 100% 0, 100% 100%)' }}
+        />
+        <span
+          className="pointer-events-none absolute -bottom-[2px] -left-[2px] z-10 h-[18px] w-[18px] bg-[#362820]/85 shadow-sm"
+          style={{ clipPath: 'polygon(0 0, 0 100%, 100% 100%)' }}
+        />
+        <span
+          className="pointer-events-none absolute -bottom-[2px] -right-[2px] z-10 h-[18px] w-[18px] bg-[#362820]/85 shadow-sm"
+          style={{ clipPath: 'polygon(100% 0, 100% 100%, 0 100%)' }}
+        />
+
+        {/* Real high-resolution photograph with subtle cohesive film grading */}
+        <div className="relative h-[146px] w-full overflow-hidden bg-[#1e1714] sm:h-[176px] md:h-[188px]">
+          {!imgFailed ? (
+            <img
+              src={entry.url}
+              alt={entry.caption}
+              loading="eager"
+              referrerPolicy="no-referrer"
+              onError={() => setImgFailed(true)}
+              className="h-full w-full object-cover sepia-[0.06] contrast-[1.03] saturate-[0.95] transition-transform duration-500 group-hover:scale-[1.02]"
+            />
+          ) : (
+            <TravelArtworkCanvas dest={entry.dest} variant={entry.variant} />
+          )}
+          {/* Whisper-soft satin print vignette */}
+          <div
+            className="pointer-events-none absolute inset-0"
+            style={{
+              boxShadow: 'inset 0 0 22px rgba(20,12,8,0.18)',
+              background:
+                'linear-gradient(145deg, rgba(255,246,232,0.06) 0%, transparent 45%, rgba(28,18,12,0.08) 100%)',
+            }}
+          />
         </div>
       </div>
 
-      {/* Centered dark taskbar strip */}
-      <div className="flex items-center justify-between border-t border-white/10 bg-[#120e10] px-5 py-2 text-[11px] text-[#9e8975]">
-        <span>Dee’s Corner Desk</span>
-        <span className="font-mono-data">4 Hardware Projects</span>
-        <span>Cozy Dusk Profile</span>
+      {/* Handwritten fountain-pen sepia caption right on the cotton album page */}
+      <div className="mt-2 flex w-full items-baseline justify-between gap-2 px-1 text-left">
+        <span className="truncate font-hand text-[19px] leading-none text-[#463426] sm:text-[21px]">
+          {entry.caption}
+        </span>
+        <span className="shrink-0 font-mono-data text-[9.5px] tracking-wide text-[#7c6550]">
+          {entry.location.split(',')[0]} · {entry.year}
+        </span>
       </div>
     </div>
   );
 }
 
-function TravelGalleryView({ initialDest }: { initialDest: DestinationAlbum }) {
-  const [dest, setDest] = useState<DestinationAlbum>(initialDest);
-  const [photoIdx, setPhotoIdx] = useState(0);
-  const photo = dest.photos[photoIdx];
-
+function AlbumCottonPage({
+  photos,
+  side,
+  pageNum,
+  onClick,
+  disabled,
+}: {
+  photos: AlbumPhotoEntry[];
+  side: 'left' | 'right';
+  pageNum: string;
+  onClick?: () => void;
+  disabled?: boolean;
+}) {
   return (
-    <div className="space-y-5">
-      {/* Horizontal Destination Switcher */}
-      <div className="flex flex-wrap gap-1.5 border-b border-white/10 pb-3">
-        {PORTFOLIO_CONFIG.destinations.map((d) => (
-          <button
-            key={d.id}
-            type="button"
-            onClick={() => {
-              studioAudio.playPageFlip();
-              setDest(d);
-              setPhotoIdx(0);
-            }}
-            className={`whitespace-nowrap rounded-md px-3 py-1.5 text-xs transition-colors ${
-              d.id === dest.id
-                ? 'bg-[#e6a259] font-semibold text-[#1a120d]'
-                : 'bg-[#231a16] text-[#cbb6a0] hover:bg-[#32251f]'
-            }`}
-          >
-            {d.shortName}
-          </button>
+    <button
+      type="button"
+      disabled={disabled}
+      onClick={onClick}
+      aria-label={
+        !disabled
+          ? side === 'left'
+            ? 'Turn to previous album spread'
+            : 'Turn to next album spread'
+          : undefined
+      }
+      className={`group relative flex flex-col justify-between gap-6 py-6 sm:gap-7 sm:py-8 ${
+        side === 'left' ? 'pl-6 pr-8 sm:pl-9 sm:pr-11' : 'pl-8 pr-6 sm:pl-11 sm:pr-9'
+      } ${!disabled ? 'cursor-pointer' : 'cursor-default'}`}
+      style={{
+        background:
+          side === 'left'
+            ? 'linear-gradient(90deg, #eae0cd 0%, #f1e8d8 78%, #d6c5ad 100%)'
+            : 'linear-gradient(270deg, #eae0cd 0%, #f1e8d8 78%, #d6c5ad 100%)',
+        backgroundImage:
+          side === 'left'
+            ? 'radial-gradient(ellipse at 22% 18%, rgba(255,250,240,0.45), transparent 60%), linear-gradient(90deg, #e7dcc7 0%, #f1e8d8 78%, #cbb89d 100%)'
+            : 'radial-gradient(ellipse at 78% 18%, rgba(255,250,240,0.45), transparent 60%), linear-gradient(270deg, #e7dcc7 0%, #f1e8d8 78%, #cbb89d 100%)',
+      }}
+    >
+      {/* Subtle thin cotton texture framing rule */}
+      <div className="pointer-events-none absolute inset-3.5 rounded-[2px] border border-[#7d654d]/12" />
+
+      {/* 2 generously spaced hand-mounted photographic prints */}
+      <div className="relative flex w-full flex-col gap-6 sm:gap-7">
+        {photos.map((entry) => (
+          <AlbumPrint key={entry.url} entry={entry} />
         ))}
       </div>
 
-      {/* Main Lightbox Frame */}
-      <div className="overflow-hidden rounded-xl border border-[#f2d0a4]/20 bg-[#140f0e]">
-        <div className="relative aspect-[16/9] w-full bg-[#120d0b]">
-          <TravelArtworkCanvas dest={dest} variant={photoIdx} />
-          <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#120d0b]/90 via-[#120d0b]/35 to-transparent p-5 sm:p-6">
-            <div className="flex flex-wrap items-end justify-between gap-3">
-              <div>
-                <div className="text-xs text-[#e8c69b]">
-                  {photo.location} · <span className="font-mono-data">{dest.year}</span>
-                </div>
-                <p className="mt-1 font-display text-lg text-[#f8ecde] sm:text-xl">
-                  {photo.caption}
-                </p>
-              </div>
-              <div className="font-mono-data text-[11px] text-[#cbb59f]">
-                {photo.exif}
-              </div>
-            </div>
-          </div>
-        </div>
+      {/* Subtle Roman numeral folio & quiet turn hint */}
+      <div
+        className={`relative mt-1 flex w-full items-center ${
+          side === 'left' ? 'justify-between' : 'justify-between flex-row-reverse'
+        } text-[11px] text-[#7c6550]`}
+      >
+        <span className="font-display italic tracking-widest opacity-75">{pageNum}</span>
+        {!disabled && (
+          <span className="inline-flex items-center gap-0.5 text-[10.5px] opacity-45 transition-opacity group-hover:opacity-95">
+            {side === 'left' ? (
+              <>
+                <ChevronLeft className="h-3.5 w-3.5" />
+                prev
+              </>
+            ) : (
+              <>
+                next
+                <ChevronRight className="h-3.5 w-3.5" />
+              </>
+            )}
+          </span>
+        )}
+      </div>
+    </button>
+  );
+}
 
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/10 px-5 py-3.5 text-xs">
-          <div className="text-[#c1ab95]">{dest.subtitle}</div>
-          <div className="flex items-center gap-2">
-            <span className="font-mono-data text-[#a9927b]">
-              {photoIdx + 1} / {dest.photos.length}
-            </span>
-            <button
-              type="button"
-              onClick={() =>
-                setPhotoIdx((p) => (p - 1 + dest.photos.length) % dest.photos.length)
-              }
-              className="rounded-md border border-[#f2d0a4]/20 bg-[#241b17] p-1.5 text-[#f2e2cf] hover:border-[#e6a259]/60"
-              aria-label="Previous photo"
-            >
-              <ChevronLeft className="h-4 w-4" />
-            </button>
-            <button
-              type="button"
-              onClick={() => setPhotoIdx((p) => (p + 1) % dest.photos.length)}
-              className="rounded-md border border-[#f2d0a4]/20 bg-[#241b17] p-1.5 text-[#f2e2cf] hover:border-[#e6a259]/60"
-              aria-label="Next photo"
-            >
-              <ChevronRight className="h-4 w-4" />
-            </button>
-          </div>
+function TravelAlbumView() {
+  const [spreadIdx, setSpreadIdx] = useState(0); // 0 = photos 1–4, 1 = photos 5–8
+  const [flipping, setFlipping] = useState<'next' | 'prev' | null>(null);
+  const [flipPhotos, setFlipPhotos] = useState<AlbumPhotoEntry[] | null>(null);
+  const maxSpread = 1;
+
+  const leftPhotos = ALBUM_PHOTOS.slice(spreadIdx * 4, spreadIdx * 4 + 2);
+  const rightPhotos = ALBUM_PHOTOS.slice(spreadIdx * 4 + 2, spreadIdx * 4 + 4);
+  const leftNum = spreadIdx === 0 ? 'I' : 'III';
+  const rightNum = spreadIdx === 0 ? 'II' : 'IV';
+
+  const flipNext = useCallback(() => {
+    if (flipping || spreadIdx >= maxSpread) return;
+    studioAudio.playPageFlip();
+    setFlipPhotos(rightPhotos);
+    setFlipping('next');
+    window.setTimeout(() => setSpreadIdx((s) => Math.min(maxSpread, s + 1)), 300);
+    window.setTimeout(() => {
+      setFlipping(null);
+      setFlipPhotos(null);
+    }, 630);
+  }, [flipping, spreadIdx, rightPhotos]);
+
+  const flipPrev = useCallback(() => {
+    if (flipping || spreadIdx <= 0) return;
+    studioAudio.playPageFlip();
+    setFlipPhotos(leftPhotos);
+    setFlipping('prev');
+    window.setTimeout(() => setSpreadIdx((s) => Math.max(0, s - 1)), 300);
+    window.setTimeout(() => {
+      setFlipping(null);
+      setFlipPhotos(null);
+    }, 630);
+  }, [flipping, spreadIdx, leftPhotos]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        flipNext();
+      } else if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        flipPrev();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [flipNext, flipPrev]);
+
+  return (
+    <div
+      className="animate-book-open flex w-full max-w-[960px] flex-col items-center gap-4 px-2"
+      onClick={(e) => e.stopPropagation()}
+    >
+      {/* Cloth-Bound Vintage Heirloom Photo Album Floating Directly Over Blurred Room */}
+      <div
+        className="relative w-full rounded-[10px] p-[11px] sm:p-[14px]"
+        style={{
+          background: 'linear-gradient(155deg, #4b3127 0%, #2c1b15 62%, #1d110d 100%)',
+          boxShadow:
+            '0 42px 96px rgba(0,0,0,0.86), 0 12px 30px rgba(0,0,0,0.58), inset 0 1px 0 rgba(255,236,210,0.16), inset 0 -3px 10px rgba(0,0,0,0.62)',
+        }}
+      >
+        {/* Subtle brass corner protectors on outer leatherette cover */}
+        <span className="pointer-events-none absolute left-0 top-0 h-6 w-6 rounded-tl-[10px] border-l-2 border-t-2 border-[#c8a165]/45" />
+        <span className="pointer-events-none absolute right-0 top-0 h-6 w-6 rounded-tr-[10px] border-r-2 border-t-2 border-[#c8a165]/45" />
+        <span className="pointer-events-none absolute bottom-0 left-0 h-6 w-6 rounded-bl-[10px] border-b-2 border-l-2 border-[#c8a165]/45" />
+        <span className="pointer-events-none absolute bottom-0 right-0 h-6 w-6 rounded-br-[10px] border-b-2 border-r-2 border-[#c8a165]/45" />
+
+        {/* Layered thick cotton album page blocks visible at outer edges */}
+        <div
+          className="pointer-events-none absolute bottom-[16px] left-[5px] top-[16px] hidden w-[9px] rounded-l-[2px] md:block"
+          style={{
+            backgroundImage:
+              'repeating-linear-gradient(to right, #cbb89d 0px, #efe5d5 1.8px, #b8a388 3px)',
+          }}
+        />
+        <div
+          className="pointer-events-none absolute bottom-[16px] right-[5px] top-[16px] hidden w-[9px] rounded-r-[2px] md:block"
+          style={{
+            backgroundImage:
+              'repeating-linear-gradient(to left, #cbb89d 0px, #efe5d5 1.8px, #b8a388 3px)',
+          }}
+        />
+
+        {/* Subtle woven silk ribbon marker dangling beneath spine */}
+        <div
+          className="pointer-events-none absolute -bottom-6 left-1/2 hidden h-7 w-3.5 -translate-x-1/2 md:block"
+          style={{
+            background: 'linear-gradient(90deg, #6e332c, #8c443a, #5c2721)',
+            clipPath: 'polygon(0 0, 100% 0, 100% 100%, 50% 72%, 0 100%)',
+          }}
+        />
+
+        <div className="book-perspective relative grid grid-cols-1 overflow-hidden rounded-[4px] md:grid-cols-2">
+          <AlbumCottonPage
+            photos={leftPhotos}
+            side="left"
+            pageNum={leftNum}
+            disabled={spreadIdx === 0 || Boolean(flipping)}
+            onClick={flipPrev}
+          />
+
+          <AlbumCottonPage
+            photos={rightPhotos}
+            side="right"
+            pageNum={rightNum}
+            disabled={spreadIdx >= maxSpread || Boolean(flipping)}
+            onClick={flipNext}
+          />
+
+          {/* Soft authentic bookbinding center gutter shadow */}
+          <div
+            className="pointer-events-none absolute inset-y-0 left-1/2 hidden w-[34px] -translate-x-1/2 md:block"
+            style={{
+              background:
+                'linear-gradient(90deg, transparent 0%, rgba(44,28,18,0.16) 38%, rgba(28,16,10,0.38) 50%, rgba(44,28,18,0.16) 62%, transparent 100%)',
+            }}
+          />
+
+          {/* 3D Turning Cotton Cardstock Page Overlay */}
+          {flipping === 'next' && flipPhotos && (
+            <div className="flip-next-anim pointer-events-none absolute inset-y-0 right-0 z-20 hidden w-1/2 md:block">
+              <AlbumCottonPage photos={flipPhotos} side="right" pageNum={rightNum} disabled />
+            </div>
+          )}
+          {flipping === 'prev' && flipPhotos && (
+            <div className="flip-prev-anim pointer-events-none absolute inset-y-0 left-0 z-20 hidden w-1/2 md:block">
+              <AlbumCottonPage photos={flipPhotos} side="left" pageNum={leftNum} disabled />
+            </div>
+          )}
         </div>
       </div>
+
+      {/* Tiny quiet hint below the bare photo album */}
+      <p className="text-center text-[11px] tracking-wide text-[#e5d5c1]/72">
+        Click page or press ← → to flip · Esc to exit · Spread {spreadIdx + 1} / {maxSpread + 1}
+      </p>
     </div>
   );
 }
@@ -1087,6 +1534,32 @@ export function PortfolioModal({ payload, onClose }: PortfolioModalProps) {
     );
   }
 
+  // Laptop projects float as bare manila folders + clipped ID cards over softly blurred room
+  if (payload.type === 'laptop') {
+    return (
+      <div
+        className="fixed inset-0 z-50 flex items-center justify-center overflow-hidden bg-[#120d0b]/74 p-3 backdrop-blur-xl sm:p-6"
+        onClick={onClose}
+      >
+        <LaptopFolderCarouselView
+          projects={(payload.data as ProjectItem[]) || PORTFOLIO_CONFIG.projects}
+        />
+      </div>
+    );
+  }
+
+  // World Map photoframe opens a bare physical 3-ring binder photo album over softly blurred room
+  if (payload.type === 'destination') {
+    return (
+      <div
+        className="fixed inset-0 z-50 flex items-center justify-center overflow-hidden bg-[#100b09]/76 p-3 backdrop-blur-xl sm:p-6"
+        onClick={onClose}
+      >
+        <TravelAlbumView />
+      </div>
+    );
+  }
+
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-[#0d0908]/84 p-3 sm:p-5"
@@ -1119,12 +1592,6 @@ export function PortfolioModal({ payload, onClose }: PortfolioModalProps) {
           {payload.type === 'journal' && <JournalView />}
           {payload.type === 'book' && payload.data && (
             <BookReaderView initialBook={payload.data as BookItem} />
-          )}
-          {payload.type === 'laptop' && (
-            <LaptopProjectsView projects={(payload.data as ProjectItem[]) || PORTFOLIO_CONFIG.projects} />
-          )}
-          {payload.type === 'destination' && payload.data && (
-            <TravelGalleryView initialDest={payload.data as DestinationAlbum} />
           )}
           {payload.type === 'tv' && (
             <TvFilmView

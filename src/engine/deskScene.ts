@@ -12,8 +12,6 @@ import {
   createBookSpineTexture,
   createContactShadowTexture,
   createDustSpriteTexture,
-  createFramedPhotoTexture,
-  createLaptopScreenTexture,
   createLinenTextures,
   createOakFloorTextures,
   createPlasterWallTextures,
@@ -24,17 +22,21 @@ import {
   createBookCoverTexture,
   createCandleLabelTexture,
   createClockTexture,
-  createGbaScreenTexture,
+  createJoyConButtonTexture,
   createKeyboardTexture,
-  createOpenJournalTexture,
+  createPandaBlushTexture,
   createPlannerTexture,
   createPothosLeafTextures,
   createShelfQuoteTexture,
   createStickyNoteTexture,
+  createSwitchDockFrontTexture,
+  createSwitchScreenTexture,
+  createVsCodeScreenTexture,
   createWarmWashTexture,
+  createWorldMapTexture,
 } from './deskTextures';
 
-export type DeskFocusId = 'overview' | 'books' | 'laptop' | 'gba' | 'photos' | 'journal' | 'sims';
+export type DeskFocusId = 'overview' | 'books' | 'laptop' | 'gba' | 'photos' | 'sims';
 
 export interface DeskFocusPreset {
   id: DeskFocusId;
@@ -48,9 +50,8 @@ export const DESK_PRESETS: DeskFocusPreset[] = [
   { id: 'books', label: 'Books', pos: [-0.08, 2.16, 0.88], target: [-0.08, 2.1, -1.04] },
   { id: 'sims', label: 'Sims 4', pos: [1.06, 2.16, 0.14], target: [1.04, 2.04, -1.04] },
   { id: 'laptop', label: 'Laptop', pos: [-0.02, 1.24, 0.78], target: [0.0, 0.98, -0.58] },
-  { id: 'gba', label: 'GBA', pos: [0.86, 1.22, 0.44], target: [0.84, 0.88, -0.34] },
+  { id: 'gba', label: 'GBA', pos: [0.56, 1.02, 0.24], target: [0.72, 0.90, -0.32] },
   { id: 'photos', label: 'Photos', pos: [-0.82, 1.16, 0.48], target: [-0.78, 0.96, -0.58] },
-  { id: 'journal', label: 'Journal', pos: [-1.24, 1.32, 0.42], target: [-1.32, 0.8, -0.34] },
 ];
 
 export interface DeskSceneCallbacks {
@@ -99,10 +100,16 @@ function detectSoftwareGL(): boolean {
 }
 
 function formatCurrentTime(): string {
-  const now = new Date();
-  const h = String(now.getHours()).padStart(2, '0');
-  const m = String(now.getMinutes()).padStart(2, '0');
-  return `${h}:${m}`;
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'Asia/Kolkata',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: true,
+  }).formatToParts(new Date());
+  const hour = parts.find((p) => p.type === 'hour')?.value ?? '12';
+  const minute = parts.find((p) => p.type === 'minute')?.value ?? '00';
+  const dayPeriod = (parts.find((p) => p.type === 'dayPeriod')?.value ?? 'AM').toUpperCase();
+  return `${hour}:${minute} ${dayPeriod}`;
 }
 
 export function createDeskScene(
@@ -972,12 +979,12 @@ export function createDeskScene(
   bezel.position.set(0, 0.245, 0.01);
   lidPivot.add(bezel);
 
-  const lapScreenTex = trackTex(createLaptopScreenTexture(maxAniso));
+  const lapScreenTex = trackTex(createVsCodeScreenTexture(maxAniso));
   const lapScreen = new THREE.Mesh(
     trackGeo(new THREE.PlaneGeometry(lapW - 0.055, 0.43)),
     trackMat(new THREE.MeshBasicMaterial({
       map: lapScreenTex,
-      color: '#e8dcd0',
+      color: '#f2ece6',
     }))
   );
   lapScreen.position.set(0, 0.245, 0.013);
@@ -990,144 +997,335 @@ export function createDeskScene(
     data: PORTFOLIO_CONFIG.projects as ProjectItem[],
   });
 
-  // --- B. RIGHT OF LAPTOP: REALISTIC HORIZONTAL GBA CONSOLE (Interactive Cartridge Deck!) ---
+  // --- B. RIGHT OF LAPTOP: DOCKED PASTEL LAVENDER SWITCH CONSOLE (exact reference match!) ---
   const gbaGroup = new THREE.Group();
-  gbaGroup.position.set(0.84, DESK_Y + 0.015, -0.34);
-  gbaGroup.rotation.y = -0.34;
+  gbaGroup.position.set(0.72, DESK_Y + 0.012, -0.32); // Dock sits 100% flush on leather desk mat!
+  gbaGroup.rotation.y = -0.28;
   scene.add(gbaGroup);
-  addContactShadow(scene, 0.84, DESK_Y + 0.014, -0.34, 0.62, 0.38, 0.44);
 
-  // Subtle matte acrylic display cradle resting cleanly on desk
-  const cradleBack = addBox(0.22, 0.095, 0.016, matMatteBlack, true, true);
-  cradleBack.position.set(0, 0.048, -0.065);
-  cradleBack.rotation.x = -0.32;
-  gbaGroup.add(cradleBack);
-  const cradleLip = addBox(0.22, 0.014, 0.085, matMatteBlack, true, true);
-  cradleLip.position.set(0, 0.007, -0.025);
-  gbaGroup.add(cradleLip);
-
-  const gbaBodyGroup = new THREE.Group();
-  gbaBodyGroup.position.set(0, 0.122, -0.008);
-  gbaBodyGroup.rotation.x = -0.46;
-  gbaGroup.add(gbaBodyGroup);
-
-  const gbaShellMat = trackMat(new THREE.MeshPhysicalMaterial({
-    color: '#514b6e', // Classic vintage twilight-indigo Game Boy Advance shell
-    roughness: 0.34,
-    metalness: 0.08,
-    clearcoat: 0.28,
-    clearcoatRoughness: 0.32,
-  }));
-  const gbaDarkMat = trackMat(new THREE.MeshStandardMaterial({
-    color: '#252230',
-    roughness: 0.46,
-    metalness: 0.14,
-  }));
-
-  // Sculpted beveled rounded-grip horizontal GBA chassis via ExtrudeGeometry
-  const gbaShape = new THREE.Shape();
-  gbaShape.moveTo(-0.17, -0.115);
-  gbaShape.quadraticCurveTo(0, -0.132, 0.17, -0.115);
-  gbaShape.quadraticCurveTo(0.245, -0.09, 0.248, 0);
-  gbaShape.quadraticCurveTo(0.242, 0.095, 0.17, 0.115);
-  gbaShape.quadraticCurveTo(0, 0.128, -0.17, 0.115);
-  gbaShape.quadraticCurveTo(-0.242, 0.095, -0.248, 0);
-  gbaShape.quadraticCurveTo(-0.245, -0.09, -0.17, -0.115);
-
-  const gbaExtrude = trackGeo(new THREE.ExtrudeGeometry(gbaShape, {
-    depth: 0.042,
-    bevelEnabled: true,
-    bevelThickness: 0.011,
-    bevelSize: 0.009,
-    bevelSegments: 4,
-  }));
-  gbaExtrude.center();
-  const gbaShell = new THREE.Mesh(gbaExtrude, gbaShellMat);
-  gbaShell.castShadow = true;
-  gbaShell.receiveShadow = true;
-  gbaBodyGroup.add(gbaShell);
-
-  // Subtle translucent L & R shoulder triggers recessed along top outer shoulders
-  const shoulderMat = trackMat(new THREE.MeshStandardMaterial({ color: '#78728c', roughness: 0.38, metalness: 0.1 }));
-  [-0.17, 0.17].forEach((sx) => {
-    const trig = addBox(0.088, 0.022, 0.036, shoulderMat, false, false);
-    trig.position.set(sx, 0.118, -0.006);
-    gbaBodyGroup.add(trig);
-  });
-
-  // Recessed cartridge edge peeking slightly from top rear slot
-  const cartPeek = addBox(0.14, 0.03, 0.016, trackMat(new THREE.MeshStandardMaterial({ color: '#8a9986', roughness: 0.48 })), false, false);
-  cartPeek.position.set(0, 0.105, -0.028);
-  gbaBodyGroup.add(cartPeek);
-
-  // Dark matte screen lens bezel
-  const gbaBezel = addBox(0.248, 0.172, 0.008, matMatteBlack, false, false);
-  gbaBezel.position.set(0, 0.01, 0.031);
-  gbaBodyGroup.add(gbaBezel);
-
-  // Glowing retro sunset LCD screen with subtle clearcoat lens sheen
-  const gbaScreenTex = trackTex(createGbaScreenTexture(maxAniso));
-  const gbaScreen = new THREE.Mesh(
-    trackGeo(new THREE.PlaneGeometry(0.198, 0.132)),
-    trackMat(new THREE.MeshStandardMaterial({
-      map: gbaScreenTex,
-      emissiveMap: gbaScreenTex,
-      emissive: '#ffd2a0',
-      emissiveIntensity: 0.68,
-      roughness: 0.1,
+  // Soft aligned contact shadow directly under the angled wedge dock
+  const gbaShadow = new THREE.Mesh(
+    trackGeo(new THREE.PlaneGeometry(0.46, 0.22)),
+    trackMat(new THREE.MeshBasicMaterial({
+      map: contactShadowTex,
+      transparent: true,
+      opacity: 0.5,
+      depthWrite: false,
     }))
   );
-  gbaScreen.position.set(0, 0.014, 0.0365);
-  gbaBodyGroup.add(gbaScreen);
+  gbaShadow.rotation.order = 'YXZ';
+  gbaShadow.rotation.set(-Math.PI / 2, -0.28, 0);
+  gbaShadow.position.set(0.72, DESK_Y + 0.013, -0.32);
+  scene.add(gbaShadow);
 
-  // Tiny warm power LED indicator
-  const gbaLed = new THREE.Mesh(
-    trackGeo(new THREE.SphereGeometry(0.0065, 8, 8)),
-    trackMat(new THREE.MeshStandardMaterial({ color: '#8ef09c', emissive: '#58d46c', emissiveIntensity: 1.9 }))
+  // ---- 1. SLEEK LOW-PROFILE ANGLED BRUSHED-METAL WEDGE DOCK ----
+  const matDockBody = trackMat(new THREE.MeshStandardMaterial({
+    color: '#2c2c30',
+    roughness: 0.44,
+    metalness: 0.48,
+  }));
+  const matDockLedBlue = trackMat(new THREE.MeshBasicMaterial({
+    color: '#46beff',
+  }));
+  const dockWidth = 0.298;
+
+  // Trapezoidal side profile in (z -> shapeX, y -> shapeY), bottom sits strictly at y = 0
+  const dockProfile = new THREE.Shape();
+  dockProfile.moveTo(-0.056, 0);
+  dockProfile.lineTo(0.058, 0);
+  dockProfile.lineTo(0.058, 0.009);
+  dockProfile.lineTo(0.036, 0.049);
+  dockProfile.lineTo(0.022, 0.051);
+  dockProfile.lineTo(0.015, 0.02);
+  dockProfile.lineTo(-0.015, 0.02);
+  dockProfile.lineTo(-0.028, 0.072);
+  dockProfile.lineTo(-0.056, 0.018);
+  dockProfile.closePath();
+
+  const dockWedgeGeo = trackGeo(new THREE.ExtrudeGeometry(dockProfile, {
+    depth: dockWidth,
+    bevelEnabled: true,
+    bevelThickness: 0.002,
+    bevelSize: 0.0015,
+    bevelSegments: 2,
+  }));
+  // Center extrusion width along Z, then rotate so width spans X and shape +X faces viewer (+Z)
+  dockWedgeGeo.translate(0, 0, -dockWidth / 2);
+  dockWedgeGeo.rotateY(-Math.PI / 2);
+  const dockWedgeMesh = new THREE.Mesh(dockWedgeGeo, matDockBody);
+  dockWedgeMesh.castShadow = true;
+  dockWedgeMesh.receiveShadow = true;
+  gbaGroup.add(dockWedgeMesh);
+
+  // Brushed gunmetal front slope panel with subtle white brightness/sun icon on lower-right
+  const dockFrontTex = trackTex(createSwitchDockFrontTexture(maxAniso));
+  const dockSlopeLen = Math.hypot(0.058 - 0.036, 0.049 - 0.009);
+  const dockSlopeAng = Math.atan2(0.058 - 0.036, 0.049 - 0.009);
+  const dockFrontFace = new THREE.Mesh(
+    trackGeo(new THREE.PlaneGeometry(dockWidth - 0.004, dockSlopeLen - 0.002)),
+    trackMat(new THREE.MeshStandardMaterial({
+      map: dockFrontTex,
+      roughness: 0.34,
+      metalness: 0.52,
+    }))
   );
-  gbaLed.position.set(0.112, 0.068, 0.036);
-  gbaBodyGroup.add(gbaLed);
+  dockFrontFace.position.set(0, 0.0302, 0.0494);
+  dockFrontFace.rotation.x = -dockSlopeAng;
+  gbaGroup.add(dockFrontFace);
 
-  // Sculpted Cross D-Pad (Left side)
-  const dH = addBox(0.072, 0.021, 0.018, gbaDarkMat, false, false);
-  dH.position.set(-0.175, 0.022, 0.034);
-  gbaBodyGroup.add(dH);
-  const dV = addBox(0.021, 0.072, 0.018, gbaDarkMat, false, false);
-  dV.position.set(-0.175, 0.022, 0.034);
-  gbaBodyGroup.add(dV);
-
-  // Angled A / B buttons (Right side)
-  const btnMat = trackMat(new THREE.MeshStandardMaterial({ color: '#9c96ad', roughness: 0.34, metalness: 0.12 }));
-  const btnB = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.0175, 0.0185, 0.016, 16)), btnMat);
-  btnB.rotation.x = Math.PI / 2;
-  btnB.position.set(0.155, 0.006, 0.034);
-  gbaBodyGroup.add(btnB);
-
-  const btnA = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.0175, 0.0185, 0.016, 16)), btnMat);
-  btnA.rotation.x = Math.PI / 2;
-  btnA.position.set(0.196, 0.03, 0.034);
-  gbaBodyGroup.add(btnA);
-
-  // Angled rubber Start / Select pill buttons
-  [-0.048, -0.072].forEach((by) => {
-    const pill = addBox(0.032, 0.011, 0.012, gbaDarkMat, false, false);
-    pill.position.set(-0.155, by, 0.034);
-    pill.rotation.z = 0.25;
-    gbaBodyGroup.add(pill);
+  // Dual thin glowing cyan-blue RGB LED strips along the front bottom edge (with tiny center split)
+  [-0.068, 0.068].forEach((lx) => {
+    const ledStrip = new THREE.Mesh(
+      trackGeo(new THREE.BoxGeometry(0.126, 0.0032, 0.004)),
+      matDockLedBlue
+    );
+    ledStrip.position.set(lx, 0.0048, 0.0598);
+    gbaGroup.add(ledStrip);
   });
 
-  // 5-slot speaker grille on lower right
-  for (let s = 0; s < 5; s++) {
-    const slot = addBox(0.005, 0.032 - Math.abs(s - 2) * 0.004, 0.006, matMatteBlack, false, false);
-    slot.position.set(0.162 + s * 0.01, -0.056, 0.033);
-    slot.rotation.z = -0.35;
-    gbaBodyGroup.add(slot);
+  // Subtle circular cyan vent/ring accent visible on the rear-right dock cheek beneath right Joy-Con
+  [-1, 1].forEach((side) => {
+    const ventHousing = new THREE.Mesh(
+      trackGeo(new THREE.CylinderGeometry(0.017, 0.017, 0.006, 20)),
+      matDockBody
+    );
+    ventHousing.rotation.z = Math.PI / 2;
+    ventHousing.position.set(side * (dockWidth / 2 + 0.002), 0.022, -0.028);
+    gbaGroup.add(ventHousing);
+
+    const ventRing = new THREE.Mesh(
+      trackGeo(new THREE.TorusGeometry(0.0135, 0.0018, 8, 22)),
+      matDockLedBlue
+    );
+    ventRing.rotation.y = Math.PI / 2;
+    ventRing.position.set(side * (dockWidth / 2 + 0.0052), 0.022, -0.028);
+    gbaGroup.add(ventRing);
+  });
+
+  // ---- 2. NINTENDO SWITCH OLED TABLET + PASTEL LAVENDER JOY-CONS ----
+  const switchGroup = new THREE.Group();
+  switchGroup.position.set(0, 0.116, -0.007); // Bottom tucked neatly behind dock front bar!
+  switchGroup.rotation.x = -0.11; // Rests gently back against rear dock backrest
+  gbaGroup.add(switchGroup);
+
+  const tabW = 0.304;
+  const tabH = 0.178;
+  const tabD = 0.018;
+  const jcW = 0.068;
+
+  const matTabBody = trackMat(new THREE.MeshStandardMaterial({
+    color: '#1d1c21',
+    roughness: 0.34,
+    metalness: 0.22,
+  }));
+  const matLavender = trackMat(new THREE.MeshPhysicalMaterial({
+    color: '#b89de9', // Exact dreamy pastel lavender-lilac from reference image
+    roughness: 0.44,
+    metalness: 0.02,
+    clearcoat: 0.08,
+    clearcoatRoughness: 0.44,
+  }));
+  const matButtonDark = trackMat(new THREE.MeshStandardMaterial({
+    color: '#232128',
+    roughness: 0.42,
+    metalness: 0.08,
+  }));
+  const matStickCap = trackMat(new THREE.MeshStandardMaterial({
+    color: '#2b2930',
+    roughness: 0.62,
+    metalness: 0.04,
+  }));
+
+  // Center matte-black OLED tablet housing
+  const tabletBody = addBox(tabW, tabH, tabD, matTabBody, true, true);
+  switchGroup.add(tabletBody);
+
+  // Subtle top-left power/volume micro buttons on tablet edge
+  const volBtn = addBox(0.024, 0.004, 0.008, matButtonDark, false, false);
+  volBtn.position.set(-0.095, tabH / 2 + 0.001, 0);
+  switchGroup.add(volBtn);
+
+  // Full-bleed glossy obsidian OLED glass screen
+  const switchScreenTex = trackTex(createSwitchScreenTexture(maxAniso));
+  const screenGlass = new THREE.Mesh(
+    trackGeo(new THREE.PlaneGeometry(tabW - 0.018, tabH - 0.018)),
+    trackMat(new THREE.MeshBasicMaterial({ map: switchScreenTex }))
+  );
+  screenGlass.position.set(0, 0, tabD / 2 + 0.001);
+  switchGroup.add(screenGlass);
+
+  // Helper: authentic rounded-outer-edge Switch Joy-Con shell geometry
+  function buildJoyConShell(isRight: boolean): THREE.Mesh {
+    const hw = jcW;
+    const hh = tabH / 2;
+    const r = 0.036;
+    const s = new THREE.Shape();
+    if (!isRight) {
+      // Flat inner right edge at x=0, smoothly rounded outer left corners
+      s.moveTo(0, -hh);
+      s.lineTo(-hw + r, -hh);
+      s.quadraticCurveTo(-hw, -hh, -hw, -hh + r);
+      s.lineTo(-hw, hh - r);
+      s.quadraticCurveTo(-hw, hh, -hw + r, hh);
+      s.lineTo(0, hh);
+      s.closePath();
+    } else {
+      // Flat inner left edge at x=0, smoothly rounded outer right corners
+      s.moveTo(0, -hh);
+      s.lineTo(hw - r, -hh);
+      s.quadraticCurveTo(hw, -hh, hw, -hh + r);
+      s.lineTo(hw, hh - r);
+      s.quadraticCurveTo(hw, hh, hw - r, hh);
+      s.lineTo(0, hh);
+      s.closePath();
+    }
+    const geo = trackGeo(new THREE.ExtrudeGeometry(s, {
+      depth: tabD - 0.004,
+      bevelEnabled: true,
+      bevelThickness: 0.0028,
+      bevelSize: 0.0012,
+      bevelSegments: 3,
+    }));
+    geo.translate(0, 0, -(tabD - 0.004) / 2);
+    const mesh = new THREE.Mesh(geo, matLavender);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    return mesh;
   }
+
+  // Helper: realistic 3D concave analog thumbstick
+  function addAnalogStick(parent: THREE.Object3D, x: number, y: number) {
+    const zFront = tabD / 2 + 0.001;
+    const baseRing = new THREE.Mesh(
+      trackGeo(new THREE.CylinderGeometry(0.0175, 0.019, 0.004, 22)),
+      matButtonDark
+    );
+    baseRing.rotation.x = Math.PI / 2;
+    baseRing.position.set(x, y, zFront);
+    parent.add(baseRing);
+
+    const stem = new THREE.Mesh(
+      trackGeo(new THREE.CylinderGeometry(0.007, 0.0085, 0.014, 16)),
+      matButtonDark
+    );
+    stem.rotation.x = Math.PI / 2;
+    stem.position.set(x, y, zFront + 0.007);
+    parent.add(stem);
+
+    const cap = new THREE.Mesh(
+      trackGeo(new THREE.CylinderGeometry(0.0145, 0.0135, 0.006, 22)),
+      matStickCap
+    );
+    cap.rotation.x = Math.PI / 2;
+    cap.position.set(x, y, zFront + 0.015);
+    parent.add(cap);
+
+    const capInner = new THREE.Mesh(
+      trackGeo(new THREE.TorusGeometry(0.0115, 0.0014, 8, 22)),
+      matButtonDark
+    );
+    capInner.position.set(x, y, zFront + 0.018);
+    parent.add(capInner);
+  }
+
+  // Helper: crisp discrete Joy-Con face button with white glyph cap texture
+  function addGlyphButton(
+    parent: THREE.Object3D,
+    x: number,
+    y: number,
+    glyph: 'X' | 'Y' | 'A' | 'B' | 'up' | 'down' | 'left' | 'right' | 'home',
+    radius = 0.0076
+  ) {
+    const zFront = tabD / 2 + 0.0015;
+    const sideMat = matButtonDark;
+    const capTex = trackTex(createJoyConButtonTexture(glyph, maxAniso));
+    const capMat = trackMat(new THREE.MeshBasicMaterial({ map: capTex }));
+    const btn = new THREE.Mesh(
+      trackGeo(new THREE.CylinderGeometry(radius, radius * 1.04, 0.006, 18)),
+      [sideMat, capMat, sideMat]
+    );
+    btn.rotation.x = Math.PI / 2;
+    btn.position.set(x, y, zFront + 0.0022);
+    parent.add(btn);
+  }
+
+  // Curved dark shoulder L & R bumper trim hugging rounded upper-outer corners
+  [-1, 1].forEach((side) => {
+    const triggerArc = new THREE.Mesh(
+      trackGeo(new THREE.TorusGeometry(0.037, 0.0052, 8, 18, Math.PI * 0.44)),
+      matButtonDark
+    );
+    triggerArc.position.set(
+      side * (tabW / 2 + jcW - 0.036),
+      tabH / 2 - 0.036,
+      -0.001
+    );
+    triggerArc.rotation.z = side === -1 ? Math.PI * 0.53 : 0.06;
+    triggerArc.scale.set(1.0, 1.0, 1.45);
+    switchGroup.add(triggerArc);
+  });
+
+  // ---- LEFT PASTEL LAVENDER JOY-CON ----
+  const leftJc = new THREE.Group();
+  leftJc.position.set(-tabW / 2, 0, 0);
+  switchGroup.add(leftJc);
+  leftJc.add(buildJoyConShell(false));
+
+  // Minus (−) button
+  const minusBtn = addBox(0.011, 0.0032, 0.004, matButtonDark, false, false);
+  minusBtn.position.set(-0.014, 0.068, tabD / 2 + 0.003);
+  leftJc.add(minusBtn);
+
+  // Upper analog stick
+  addAnalogStick(leftJc, -jcW * 0.5, 0.036);
+
+  // Lower 4 directional buttons (▲ ▼ ◀ ▶)
+  const dpadCx = -jcW * 0.5;
+  const dpadCy = -0.018;
+  const dpadOff = 0.016;
+  addGlyphButton(leftJc, dpadCx, dpadCy + dpadOff, 'up');
+  addGlyphButton(leftJc, dpadCx, dpadCy - dpadOff, 'down');
+  addGlyphButton(leftJc, dpadCx - dpadOff, dpadCy, 'left');
+  addGlyphButton(leftJc, dpadCx + dpadOff, dpadCy, 'right');
+
+  // Square Capture button
+  const capBtn = addBox(0.011, 0.011, 0.004, matButtonDark, false, false);
+  capBtn.position.set(-0.02, -0.056, tabD / 2 + 0.0028);
+  leftJc.add(capBtn);
+
+  // ---- RIGHT PASTEL LAVENDER JOY-CON ----
+  const rightJc = new THREE.Group();
+  rightJc.position.set(tabW / 2, 0, 0);
+  switchGroup.add(rightJc);
+  rightJc.add(buildJoyConShell(true));
+
+  // Plus (+) button
+  const plusH = addBox(0.012, 0.0034, 0.004, matButtonDark, false, false);
+  plusH.position.set(0.014, 0.068, tabD / 2 + 0.003);
+  rightJc.add(plusH);
+  const plusV = addBox(0.0034, 0.012, 0.004, matButtonDark, false, false);
+  plusV.position.set(0.014, 0.068, tabD / 2 + 0.003);
+  rightJc.add(plusV);
+
+  // Upper 4 face buttons (X, Y, A, B)
+  const abxyCx = jcW * 0.5;
+  const abxyCy = 0.036;
+  const abxyOff = 0.017;
+  addGlyphButton(rightJc, abxyCx, abxyCy + abxyOff, 'X', 0.008);
+  addGlyphButton(rightJc, abxyCx, abxyCy - abxyOff, 'B', 0.008);
+  addGlyphButton(rightJc, abxyCx - abxyOff, abxyCy, 'Y', 0.008);
+  addGlyphButton(rightJc, abxyCx + abxyOff, abxyCy, 'A', 0.008);
+
+  // Lower analog stick
+  addAnalogStick(rightJc, jcW * 0.5, -0.018);
+
+  // Silver-ringed Home button
+  addGlyphButton(rightJc, 0.02, -0.058, 'home', 0.0086);
 
   registerInteractive(gbaGroup, {
     type: 'r36s',
-    label: 'GBA Console',
-    sublabel: '5 horizontal game cartridges',
+    label: 'Switch Console',
+    sublabel: '5 playable retro cartridges',
     data: PORTFOLIO_CONFIG.games as GameCartridge[],
   });
 
@@ -1155,14 +1353,14 @@ export function createDeskScene(
   const pfTrim = addBox(0.398, 0.298, 0.038, matBrass, false, false);
   frameTilt.add(pfTrim);
 
-  const pfTex = trackTex(createFramedPhotoTexture(PORTFOLIO_CONFIG.destinations[0], maxAniso));
+  const pfTex = trackTex(createWorldMapTexture(maxAniso));
   const pfArt = new THREE.Mesh(
     trackGeo(new THREE.PlaneGeometry(0.376, 0.278)),
     trackMat(new THREE.MeshStandardMaterial({
       map: pfTex,
-      roughness: 0.34,
-      emissive: '#e09850',
-      emissiveIntensity: 0.05,
+      roughness: 0.52,
+      emissive: '#d8a66a',
+      emissiveIntensity: 0.04,
     }))
   );
   pfArt.position.z = 0.021;
@@ -1170,47 +1368,159 @@ export function createDeskScene(
 
   registerInteractive(photoGroup, {
     type: 'destination',
-    label: 'Travel Photoframe',
-    sublabel: '9 destinations · 27 twilight frames',
+    label: 'World Travel Album',
+    sublabel: 'Open heirloom album · 8 prints',
     data: PORTFOLIO_CONFIG.destinations[0] as DestinationAlbum,
   });
 
-  // --- D. FAR-LEFT BELOW MONEY PLANT (NO CLIPPING!): OPEN HANDWRITTEN JOURNAL ---
-  const journalGroup = new THREE.Group();
-  journalGroup.position.set(-1.32, DESK_Y + 0.012, -0.34);
-  journalGroup.rotation.y = 0.26;
-  scene.add(journalGroup);
-  addContactShadow(scene, -1.32, DESK_Y + 0.013, -0.34, 0.52, 0.38, 0.36);
+  // --- D. FAR-LEFT BELOW MONEY PLANT: COZY GLOWING PANDA NIGHT LAMP (non-interactive!) ---
+  const pandaGroup = new THREE.Group();
+  pandaGroup.position.set(-1.3, DESK_Y, -0.34);
+  pandaGroup.rotation.y = 0.56; // sweet 3/4 view showing plump glowing side, black band & blushing face
+  scene.add(pandaGroup);
+  addContactShadow(scene, -1.3, DESK_Y + 0.002, -0.34, 0.42, 0.48, 0.36);
 
-  const openTex = trackTex(createOpenJournalTexture(maxAniso));
-  const jMesh = addBox(0.44, 0.02, 0.3, matDarkWood, true, true);
-  journalGroup.add(jMesh);
-  const jTop = new THREE.Mesh(
-    trackGeo(new THREE.PlaneGeometry(0.42, 0.285)),
-    trackMat(new THREE.MeshStandardMaterial({
-      map: openTex,
-      roughness: 0.88,
-      emissive: '#e6a259',
-      emissiveIntensity: 0.0,
+  const pandaGlowPool = new THREE.Mesh(
+    trackGeo(new THREE.PlaneGeometry(0.66, 0.62)),
+    trackMat(new THREE.MeshBasicMaterial({
+      map: washTex,
+      color: '#ffd07d',
+      transparent: true,
+      opacity: 0.32,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
     }))
   );
-  jTop.rotation.x = -Math.PI / 2;
-  jTop.position.y = 0.011;
-  journalGroup.add(jTop);
+  pandaGlowPool.rotation.x = -Math.PI / 2;
+  pandaGlowPool.position.set(0, 0.003, 0.01);
+  pandaGroup.add(pandaGlowPool);
 
-  // Brass fountain pen resting naturally on right margin
-  const pen = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.007, 0.006, 0.22, 10)), matBrass);
-  pen.rotation.z = Math.PI / 2;
-  pen.rotation.y = 0.42;
-  pen.position.set(0.09, 0.022, 0.05);
-  journalGroup.add(pen);
+  const matPandaGlow = trackMat(new THREE.MeshStandardMaterial({
+    color: '#fff4d4',
+    emissive: '#ffcf78',
+    emissiveIntensity: 0.72,
+    roughness: 0.82,
+    metalness: 0.0,
+    envMapIntensity: 0.14,
+  }));
 
-  registerInteractive(journalGroup, {
-    type: 'journal',
-    label: 'Personal Journal',
-    sublabel: 'Pick up & read handwritten notes',
-    data: { file: PORTFOLIO_CONFIG.journalHtmlFile },
+  const matPandaBlack = trackMat(new THREE.MeshStandardMaterial({
+    color: '#1b1615',
+    emissive: '#100a08',
+    emissiveIntensity: 0.06,
+    roughness: 0.86,
+    metalness: 0.0,
+    envMapIntensity: 0.1,
+  }));
+
+  // Plump rounded lying silicone rump, torso bridge, and chubby wide head
+  const pandaRump = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.106, 32, 24)), matPandaGlow);
+  pandaRump.scale.set(1.08, 0.78, 1.06);
+  pandaRump.position.set(0, 0.072, -0.088);
+  pandaRump.castShadow = true;
+  pandaRump.receiveShadow = true;
+  pandaGroup.add(pandaRump);
+
+  const pandaTorso = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.104, 32, 24)), matPandaGlow);
+  pandaTorso.scale.set(1.04, 0.74, 1.24);
+  pandaTorso.position.set(0, 0.068, -0.012);
+  pandaTorso.castShadow = true;
+  pandaTorso.receiveShadow = true;
+  pandaGroup.add(pandaTorso);
+
+  const pandaHead = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.112, 32, 24)), matPandaGlow);
+  pandaHead.scale.set(1.16, 0.8, 1.02);
+  pandaHead.position.set(0, 0.076, 0.082);
+  pandaHead.castShadow = true;
+  pandaHead.receiveShadow = true;
+  pandaGroup.add(pandaHead);
+
+  // Signature matte charcoal shoulder/arm saddle band wrapping snugly across the back
+  const saddleBand = new THREE.Mesh(
+    trackGeo(new THREE.TorusGeometry(0.098, 0.014, 16, 36, Math.PI * 1.12)),
+    matPandaBlack
+  );
+  saddleBand.scale.set(1.06, 0.74, 2.35);
+  saddleBand.position.set(0, 0.068, -0.014);
+  saddleBand.rotation.z = -Math.PI * 0.06;
+  pandaGroup.add(saddleBand);
+
+  // Stubby outstretched front paws emerging seamlessly from the saddle band
+  [-1, 1].forEach((side) => {
+    const fPaw = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.036, 18, 14)), matPandaBlack);
+    fPaw.scale.set(1.18, 0.64, 1.32);
+    fPaw.position.set(side * 0.112, 0.021, 0.008);
+    fPaw.rotation.y = side * -0.34;
+    fPaw.castShadow = true;
+    pandaGroup.add(fPaw);
+
+    const bPaw = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.03, 16, 12)), matPandaBlack);
+    bPaw.scale.set(1.06, 0.62, 1.24);
+    bPaw.position.set(side * 0.092, 0.018, -0.152);
+    bPaw.rotation.y = side * 0.38;
+    bPaw.castShadow = true;
+    pandaGroup.add(bPaw);
+
+    // Cute rounded bean ears perched on upper sides of the head
+    const ear = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.034, 20, 16)), matPandaBlack);
+    ear.scale.set(1.06, 0.92, 0.56);
+    ear.position.set(side * 0.088, 0.146, 0.074);
+    ear.rotation.set(0.12, side * 0.22, side * -0.42);
+    ear.castShadow = true;
+    pandaGroup.add(ear);
+
+    // Droopy slanted dark eye patches hugging the front curve of the chubby face
+    const eye = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.023, 18, 14)), matPandaBlack);
+    eye.scale.set(0.86, 1.16, 0.28);
+    eye.position.set(side * 0.044, 0.072, 0.186);
+    eye.rotation.set(0.05, side * 0.32, side * 0.44);
+    pandaGroup.add(eye);
   });
+
+  // Tiny round black tail nub
+  const tailNub = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.02, 14, 12)), matPandaBlack);
+  tailNub.position.set(0, 0.038, -0.2);
+  pandaGroup.add(tailNub);
+
+  // Cute tiny nose button & minimalist mouth line right between the eye patches
+  const pandaNose = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.0085, 12, 10)), matPandaBlack);
+  pandaNose.scale.set(1.18, 0.78, 0.5);
+  pandaNose.position.set(0, 0.072, 0.194);
+  pandaGroup.add(pandaNose);
+
+  const mouthStem = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.0024, 0.011, 0.003)), matPandaBlack);
+  mouthStem.position.set(0, 0.063, 0.193);
+  pandaGroup.add(mouthStem);
+
+  [-1, 1].forEach((side) => {
+    const lipDash = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.007, 0.0022, 0.003)), matPandaBlack);
+    lipDash.position.set(side * 0.0032, 0.057, 0.192);
+    lipDash.rotation.z = side * 0.35;
+    pandaGroup.add(lipDash);
+  });
+
+  // Soft rosy-peach blush cheeks sitting flush on the curved silicone face
+  const blushTex = trackTex(createPandaBlushTexture());
+  const blushMat = trackMat(new THREE.MeshBasicMaterial({
+    map: blushTex,
+    transparent: true,
+    opacity: 0.75,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+  }));
+  [-1, 1].forEach((side) => {
+    const cheek = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(0.044, 0.036)), blushMat);
+    cheek.position.set(side * 0.076, 0.056, 0.171);
+    cheek.rotation.y = side * 0.58;
+    cheek.rotation.x = 0.08;
+    pandaGroup.add(cheek);
+  });
+
+  // Cozy, strictly localized warm buttery light radiating from the panda lamp body
+  const pandaLight = new THREE.PointLight('#ffd084', 1.05, 1.38, 2.2);
+  pandaLight.position.set(-1.26, DESK_Y + 0.12, -0.3);
+  scene.add(pandaLight);
 
   // =========================================================================
   // 7. REALISTIC ARTICULATED ARCHITECT LAMP, CLOCK, MUG + STEAM, FAIRY JAR
@@ -1315,13 +1625,13 @@ export function createDeskScene(
   recessedBulb.position.y = -0.085;
   headPivot.add(recessedBulb);
 
-  // Digital Warm-Amber LED Desk Clock (live local time!)
+  // Digital Warm-Amber LED Desk Clock (live IST AM/PM time, placed cleanly between laptop & GBA!)
   const clockGroup = new THREE.Group();
-  clockGroup.position.set(-0.62, DESK_Y + 0.056, -0.96);
-  clockGroup.rotation.y = 0.16;
+  clockGroup.position.set(0.64, DESK_Y + 0.068, -0.92);
+  clockGroup.rotation.y = -0.18;
   scene.add(clockGroup);
 
-  const clockBody = addBox(0.24, 0.11, 0.085, matMatteBlack, true, true);
+  const clockBody = addBox(0.28, 0.126, 0.082, matMatteBlack, true, true);
   clockGroup.add(clockBody);
 
   let currentTimeStr = formatCurrentTime();
@@ -1329,24 +1639,24 @@ export function createDeskScene(
   const clockFaceMat = trackMat(new THREE.MeshStandardMaterial({
     map: clockTex,
     emissiveMap: clockTex,
-    emissive: '#ffbc72',
-    emissiveIntensity: 0.72,
-    roughness: 0.2,
+    emissive: '#ffbe74',
+    emissiveIntensity: 0.85,
+    roughness: 0.22,
   }));
-  const clockFace = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(0.215, 0.088)), clockFaceMat);
-  clockFace.position.z = 0.044;
+  const clockFace = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(0.256, 0.104)), clockFaceMat);
+  clockFace.position.z = 0.043;
   clockGroup.add(clockFace);
 
-  // Minimalist walnut pen holder near back-right center
-  const penHolder = addBox(0.24, 0.12, 0.13, matWalnut, true, true);
-  penHolder.position.set(0.46, DESK_Y + 0.06, -0.98);
+  // Minimalist walnut pen holder tucked neatly behind the ceramic mug on back-right
+  const penHolder = addBox(0.18, 0.112, 0.11, matWalnut, true, true);
+  penHolder.position.set(1.06, DESK_Y + 0.056, -1.04);
   scene.add(penHolder);
-  [-0.06, -0.02, 0.02, 0.07].forEach((px, i) => {
+  [-0.045, -0.015, 0.018, 0.048].forEach((px, i) => {
     const pStick = new THREE.Mesh(
-      trackGeo(new THREE.CylinderGeometry(0.008, 0.008, 0.19 + (i % 2) * 0.04, 6)),
+      trackGeo(new THREE.CylinderGeometry(0.008, 0.008, 0.18 + (i % 2) * 0.035, 6)),
       i % 2 === 0 ? matBrass : matTerracotta
     );
-    pStick.position.set(0.46 + px, DESK_Y + 0.12, -0.98 + (i % 2 === 0 ? 0.01 : -0.02));
+    pStick.position.set(1.06 + px, DESK_Y + 0.115, -1.04 + (i % 2 === 0 ? 0.01 : -0.018));
     pStick.rotation.z = (i - 1.5) * 0.14;
     scene.add(pStick);
   });
@@ -1692,6 +2002,10 @@ export function createDeskScene(
     candleFlame.scale.x = 0.95 + Math.cos(elapsed * 8.1) * 0.08;
     candleFlame.rotation.z = Math.sin(elapsed * 6.4) * 0.1;
     candleLight.intensity = 0.8 + Math.sin(elapsed * 8.5) * 0.12;
+    const pandaBreath = Math.sin(elapsed * 0.9);
+    matPandaGlow.emissiveIntensity = 0.7 + pandaBreath * 0.04;
+    pandaLight.intensity = 1.02 + pandaBreath * 0.08;
+    pandaGlowPool.material.opacity = 0.31 + pandaBreath * 0.03;
     animatedVines.forEach((vg, idx) => {
       vg.rotation.z = Math.sin(elapsed * 0.65 + idx * 0.8) * 0.018;
       vg.rotation.x = Math.cos(elapsed * 0.45 + idx) * 0.008;
@@ -1776,6 +2090,12 @@ export function createDeskScene(
         item.mesh.scale.set(ns, ns, ns);
 
         const boost = isExpanded ? (isHovered ? 0.14 : 0.06) : isHovered ? 0.34 : 0;
+        item.emissiveTargets.forEach((m, i) => {
+          m.emissiveIntensity = THREE.MathUtils.damp(m.emissiveIntensity, item.baseEmissive[i] + boost, 11, dt);
+        });
+      } else if (item.payload.type === 'r36s') {
+        // Keep the pastel GBA resting flush on the leather desk mat
+        const boost = isHovered ? 0.24 : 0;
         item.emissiveTargets.forEach((m, i) => {
           m.emissiveIntensity = THREE.MathUtils.damp(m.emissiveIntensity, item.baseEmissive[i] + boost, 11, dt);
         });

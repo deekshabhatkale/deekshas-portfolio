@@ -1,0 +1,6 @@
+{
+  "name": "Dee's Corner",
+  "description": "A cozy sunset interactive desk portfolio featuring Dee's projects, travel photography, writings, Sims 4 builds, and playable Phaser games.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

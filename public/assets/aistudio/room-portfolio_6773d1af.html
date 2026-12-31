@@ -1,0 +1,2834 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cozy Butterfly Studio — Interactive 3D Room Portfolio</title>
+  <!-- Tailwind CSS for crisp responsive overlays -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Three.js r128 for the 3D First-Person Room -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <!-- Google Fonts: Quicksand & VT323 for cozy pastel + retro handheld vibes -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Quicksand:wght@500;600;700&family=VT323&display=swap" rel="stylesheet" />
+
+  <style>
+    :root {
+      --bg-pink: #f4c6d7;
+      --bg-lavender: #c9b6e4;
+      --sage: #7ca382;
+      --cream: #f8edd9;
+      --ink: #4a354f;
+      --accent-rose: #e57a9b;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #2c1e30;
+      font-family: 'Quicksand', sans-serif;
+      color: var(--ink);
+    }
+
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: 1;
+    }
+
+    canvas#room-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    .font-display {
+      font-family: 'Fredoka', sans-serif;
+    }
+
+    .font-retro {
+      font-family: 'VT323', monospace;
+    }
+
+    /* Cozy pastel card border inspired by illustrated line art */
+    .cozy-panel {
+      background: rgba(253, 246, 236, 0.96);
+      border: 3px solid #4a354f;
+      box-shadow: 0 8px 0 #4a354f, 0 18px 36px rgba(74, 53, 79, 0.28);
+      border-radius: 20px;
+    }
+
+    .cozy-btn {
+      background: #f6d5e1;
+      border: 2.5px solid #4a354f;
+      box-shadow: 0 3px 0 #4a354f;
+      color: #4a354f;
+      font-weight: 700;
+      border-radius: 12px;
+      transition: transform 0.1s ease, box-shadow 0.1s ease, background 0.15s ease;
+      cursor: pointer;
+    }
+
+    .cozy-btn:hover {
+      background: #eeb7cc;
+      transform: translateY(-1px);
+    }
+
+    .cozy-btn:active {
+      transform: translateY(2px);
+      box-shadow: 0 1px 0 #4a354f;
+    }
+
+    /* Center Crosshair Reticle */
+    #reticle {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      width: 14px;
+      height: 14px;
+      transform: translate(-50%, -50%);
+      border-radius: 50%;
+      border: 2.5px solid #4a354f;
+      background: rgba(255, 245, 248, 0.85);
+      pointer-events: none;
+      z-index: 15;
+      transition: transform 0.15s ease, background 0.15s ease;
+    }
+
+    #reticle.active {
+      transform: translate(-50%, -50%) scale(1.45);
+      background: #ff8fb3;
+    }
+
+    /* Floating interaction prompt */
+    @keyframes floatBadge {
+      0%, 100% { transform: translate(-50%, 0px); }
+      50% { transform: translate(-50%, -5px); }
+    }
+
+    #interact-prompt {
+      position: fixed;
+      bottom: 15%;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 20;
+      animation: floatBadge 1.8s ease-in-out infinite;
+    }
+
+    /* Custom Scrollbars */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #f3e4d0;
+      border-radius: 8px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #c9b6e4;
+      border: 2px solid #4a354f;
+      border-radius: 8px;
+    }
+
+    /* Cassette Carousel (mamuso.dev inspired) */
+    .cassette-track {
+      display: flex;
+      gap: 24px;
+      overflow-x: auto;
+      padding: 28px 36px;
+      scroll-behavior: smooth;
+      perspective: 1000px;
+    }
+
+    .cassette-card {
+      flex: 0 0 215px;
+      height: 295px;
+      border-radius: 16px;
+      border: 3px solid #2b2233;
+      box-shadow: 0 10px 0 #2b2233, 0 18px 25px rgba(0, 0, 0, 0.35);
+      transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.25s ease;
+      transform: rotateY(-8deg) rotateZ(-1deg);
+      cursor: pointer;
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .cassette-card:hover,
+    .cassette-card.selected {
+      transform: translateY(-12px) rotateY(0deg) rotateZ(0deg) scale(1.04);
+      box-shadow: 0 16px 0 #2b2233, 0 25px 35px rgba(0, 0, 0, 0.45);
+      z-index: 5;
+    }
+
+    /* Book Spread Styling */
+    .book-page {
+      background: linear-gradient(90deg, #fffdf8 0%, #fbf3e4 94%, #e5d4bc 100%);
+      border: 2.5px solid #4a354f;
+      box-shadow: inset -8px 0 18px rgba(74, 53, 79, 0.08);
+    }
+
+    .book-page-right {
+      background: linear-gradient(270deg, #fffdf8 0%, #fbf3e4 94%, #e5d4bc 100%);
+      border: 2.5px solid #4a354f;
+      box-shadow: inset 8px 0 18px rgba(74, 53, 79, 0.08);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 3D WebGL Room Canvas -->
+  <div id="canvas-container">
+    <canvas id="room-canvas"></canvas>
+  </div>
+
+  <!-- Center Reticle -->
+  <div id="reticle"></div>
+
+  <!-- Welcome Splash Screen (Dismissible immediately) -->
+  <div id="welcome-overlay" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#35233b]/70 backdrop-blur-sm">
+    <div class="cozy-panel max-w-lg w-full p-6 sm:p-8 text-center relative overflow-hidden">
+      <div class="inline-block px-3 py-1 mb-3 text-xs font-bold tracking-wider uppercase rounded-full bg-[#e4d5f7] border-2 border-[#4a354f]">
+        Interactive 3D Room Portfolio
+      </div>
+      <h1 class="font-display text-3xl sm:text-4xl font-bold text-[#4a354f] mb-2">
+        Welcome to My Butterfly Loft
+      </h1>
+      <p class="text-sm sm:text-base text-[#664b6d] mb-6 leading-relaxed">
+        Step inside in first-person! Walk around the room, inspect books on my shelf, test hardware prototypes on my laptop, play retro games on my R36S handheld, browse travel albums, and watch my intro on TV.
+      </p>
+
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-left text-xs mb-6">
+        <div class="p-3 rounded-xl bg-[#fce7ef] border-2 border-[#4a354f]">
+          <div class="font-bold text-[#4a354f] mb-0.5">Walk Around</div>
+          <div class="text-[#664b6d]">Arrow Keys (or WASD)</div>
+        </div>
+        <div class="p-3 rounded-xl bg-[#ece4f9] border-2 border-[#4a354f]">
+          <div class="font-bold text-[#4a354f] mb-0.5">Pan / Rotate View</div>
+          <div class="text-[#664b6d]">Space + Left/Right Arrows (or Drag)</div>
+        </div>
+        <div class="p-3 rounded-xl bg-[#e2f0e4] border-2 border-[#4a354f]">
+          <div class="font-bold text-[#4a354f] mb-0.5">Interact</div>
+          <div class="text-[#664b6d]">Approach shaky object &amp; press Enter</div>
+        </div>
+      </div>
+
+      <button id="enter-room-btn" class="cozy-btn px-8 py-3 text-base sm:text-lg bg-[#f3a8c3] hover:bg-[#ec8fb1]">
+        Enter the Room ✨
+      </button>
+    </div>
+  </div>
+
+  <!-- Top-Left Minimal Controls HUD -->
+  <div id="hud-controls" class="fixed top-4 left-4 z-20 max-w-xs sm:max-w-sm">
+    <div class="cozy-panel px-4 py-3 text-xs sm:text-sm">
+      <div class="flex items-center justify-between gap-4">
+        <span class="font-display font-bold text-base text-[#4a354f] flex items-center gap-1.5">
+          <span>🦋</span> Butterfly Studio
+        </span>
+        <button id="toggle-hud-btn" class="px-2 py-0.5 text-xs font-bold rounded-lg bg-[#e8dcf7] border border-[#4a354f]">
+          Hide
+        </button>
+      </div>
+      <div id="hud-body" class="mt-2 pt-2 border-t border-[#4a354f]/20 space-y-1 text-[#5c4363]">
+        <div><strong class="text-[#4a354f]">↑ ↓ ← →</strong> : Move in any direction</div>
+        <div><strong class="text-[#4a354f]">Space + ← / →</strong> : Pan &amp; rotate view</div>
+        <div><strong class="text-[#4a354f]">Enter / Click</strong> : Inspect shaking object</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Top-Right Quick Teleport / Object Index (Accessibility & Fast Navigation) -->
+  <div class="fixed top-4 right-4 z-20 flex flex-col items-end gap-2">
+    <button id="quick-jump-toggle" class="cozy-btn px-3.5 py-2 text-xs sm:text-sm flex items-center gap-1.5 bg-[#e6daf7]">
+      <span>🧭</span> Room Guide
+    </button>
+    <div id="quick-jump-menu" class="hidden cozy-panel p-3 w-64 text-xs space-y-1.5 max-h-[75vh] overflow-y-auto">
+      <div class="font-display font-bold text-sm pb-1 border-b border-[#4a354f]/20">Walk To Station</div>
+      <button data-spot="bed" class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-[#fce5ee] font-semibold">🛏️ Bed &amp; Secret Journal</button>
+      <button data-spot="bookshelf" class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-[#fce5ee] font-semibold">📚 3-Tier Bookshelf (10 Books)</button>
+      <button data-spot="desk" class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-[#fce5ee] font-semibold">💻 Workdesk (Laptop &amp; R36S)</button>
+      <button data-spot="gallery" class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-[#fce5ee] font-semibold">🖼️ Travel Gallery Wall (9 Places)</button>
+      <button data-spot="tv" class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-[#fce5ee] font-semibold">📺 Intro TV Corner</button>
+      <button data-spot="lounge" class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-[#fce5ee] font-semibold">🪴 Sofa, Coffee Table &amp; Window</button>
+    </div>
+  </div>
+
+  <!-- On-Screen Touch / Mouse Look & Move Pad for Mobile/Tablet -->
+  <div id="touch-controls" class="fixed bottom-4 left-4 right-4 z-20 flex justify-between items-end pointer-events-none sm:hidden">
+    <div class="grid grid-cols-3 gap-1.5 pointer-events-auto bg-[#fdf6ec]/90 p-2 rounded-2xl border-2 border-[#4a354f]">
+      <div></div>
+      <button data-key="ArrowUp" class="cozy-btn w-10 h-10 flex items-center justify-center">↑</button>
+      <div></div>
+      <button data-key="ArrowLeft" class="cozy-btn w-10 h-10 flex items-center justify-center">←</button>
+      <button data-key="ArrowDown" class="cozy-btn w-10 h-10 flex items-center justify-center">↓</button>
+      <button data-key="ArrowRight" class="cozy-btn w-10 h-10 flex items-center justify-center">→</button>
+    </div>
+    <div class="flex gap-2 pointer-events-auto bg-[#fdf6ec]/90 p-2 rounded-2xl border-2 border-[#4a354f]">
+      <button data-rot="-1" class="cozy-btn px-3 h-10 text-xs">↺ Look</button>
+      <button data-rot="1" class="cozy-btn px-3 h-10 text-xs">Look ↻</button>
+    </div>
+  </div>
+
+  <!-- Proximity Floating Prompt Badge -->
+  <div id="interact-prompt" class="hidden">
+    <button id="interact-prompt-btn" class="cozy-panel px-5 py-2.5 flex items-center gap-2.5 bg-[#fff5f9] hover:bg-[#fce1ec] cursor-pointer">
+      <span class="px-2 py-0.5 text-xs font-bold rounded-md bg-[#4a354f] text-white">ENTER</span>
+      <span id="interact-label" class="font-display font-semibold text-sm sm:text-base text-[#4a354f]">Inspect Object</span>
+    </button>
+  </div>
+
+  <!-- Universal Interactive Modal Backdrop -->
+  <div id="modal-backdrop" class="hidden fixed inset-0 z-40 bg-[#2d1d33]/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6">
+    <div id="modal-container" class="cozy-panel w-full max-w-5xl max-h-[90vh] flex flex-col overflow-hidden relative">
+      <!-- Modal Top Header -->
+      <div class="flex items-center justify-between px-5 py-3.5 bg-[#f7dfea] border-b-3 border-[#4a354f]" style="border-bottom: 3px solid #4a354f;">
+        <div class="flex items-center gap-2.5">
+          <span id="modal-icon" class="text-xl">✨</span>
+          <h2 id="modal-title" class="font-display font-bold text-lg sm:text-xl text-[#4a354f]">Modal Title</h2>
+        </div>
+        <button id="modal-close-btn" class="cozy-btn px-3 py-1 text-xs sm:text-sm bg-[#ffd6e4]">
+          ✕ Close [ESC]
+        </button>
+      </div>
+
+      <!-- Dynamic Modal Body -->
+      <div id="modal-body" class="flex-1 overflow-y-auto p-4 sm:p-6"></div>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * =========================================================================
+     * PORTFOLIO_CONFIG — EASY CUSTOMIZATION HUB
+     * Edit your HTML journal file path, YouTube video ID, book chapters,
+     * hardware project links, R36S itch.io game URLs, and travel album photos!
+     * =========================================================================
+     */
+    const PORTFOLIO_CONFIG = {
+      // 1. Bed Journal: Path to your external HTML file (e.g., "./journal.html")
+      journalHtmlFile: "journal.html",
+
+      // 2. TV Introduction Video: Replace with your YouTube Video ID (e.g., "dQw4w9WgXcQ")
+      tvYoutubeVideoId: "M7lc1UVf-VE",
+      tvIntroTitle: "Hi! Welcome to My Creative Tech & Story World",
+
+      // 3. Bookshelf (3 Shelves, 10 Vertical Spine Books)
+      books: [
+        // --- TOP SHELF: Fiction & Watchlists ---
+        {
+          id: "book-illuminae",
+          shelf: 0, // Top
+          title: "Illuminae Files Series and Why One Should Read",
+          spineLabel: "Illuminae Files",
+          spineColor: "#f39eb6",
+          textColor: "#4a354f",
+          category: "Top Shelf • Sci-Fi Book Review",
+          pages: [
+            {
+              heading: "Why The Illuminae Files Hits Different",
+              body: "Told entirely through hacked dossiers, ship schematics, IM chat logs, and surveillance transcripts, Amie Kaufman and Jay Kristoff turn a space-opera survival thriller into a visual rollercoaster.\n\nInstead of passive paragraphs, you piece together the Kerenza IV evacuation and the rogue AI AIDAN's chilling logic alongside the characters."
+            },
+            {
+              heading: "Reasons It Belongs on Your TBR",
+              body: "• Unmatched pacing: Every page turn feels like uncovering classified evidence.\n• AIDAN is one of the most morally fascinating AI characters in YA sci-fi.\n• Found-family courage balanced with sharp humor even in zero-gravity crises.\n\nTip: Grab the physical or full-layout edition—the typography itself tells half the story."
+            }
+          ]
+        },
+        {
+          id: "book-freida",
+          shelf: 0,
+          title: "Frieda the God: A Guide to Thriller Mystery",
+          spineLabel: "Freida: Thriller Guide",
+          spineColor: "#c8b3e6",
+          textColor: "#4a354f",
+          category: "Top Shelf • Thriller Craft",
+          pages: [
+            {
+              heading: "Mastering the Unputdownable Twist",
+              body: "Freida McFadden's thrillers prove that tight domestic tension, unreliable narrators, and razor-sharp chapter hooks beat bloated 600-page setups every single time.\n\nWhen every character hides a quiet motive behind polite smiles, ordinary rooms start feeling like locked-room puzzles."
+            },
+            {
+              heading: "Anatomy of a Great Mystery Hook",
+              body: "1. Establish an intimate, relatable baseline (a new job, a quiet house, a trusted friend).\n2. Plant subtle behavioural contradictions early.\n3. End chapters on micro-revelations that force 'just one more chapter' at 2 AM.\n4. Flip perspective at the midpoint so clues reassemble in hindsight."
+            }
+          ]
+        },
+        {
+          id: "book-tog",
+          shelf: 0,
+          title: "Throne of Glass: Not Just a Book Series",
+          spineLabel: "Throne of Glass",
+          spineColor: "#9dc5a4",
+          textColor: "#4a354f",
+          category: "Top Shelf • Fantasy Retrospective",
+          pages: [
+            {
+              heading: "More Than High Fantasy",
+              body: "What begins as an assassin's tournament in a glass castle expands into an unforgettable tapestry of resilience, grief, identity, and reclaiming a stolen name.\n\nCelaena Sardothien's transformation into Aelin Ashryver Galathynius resonates because her scars—emotional and physical—are never brushed aside."
+            },
+            {
+              heading: "Why It Stays With Readers",
+              body: "From Manon Blackbeak and the Thirteen to Dorian's quiet strength and Rowan's unwavering loyalty, every arc earns its emotional payoff.\n\n'You do not yield' isn't just a catchphrase—it becomes a personal mantra long after closing Kingdom of Ash."
+            }
+          ]
+        },
+        {
+          id: "book-tvshows",
+          shelf: 0,
+          title: "TV Shows List",
+          spineLabel: "TV Shows List",
+          spineColor: "#f7d49c",
+          textColor: "#4a354f",
+          category: "Top Shelf • Curated Watchlist",
+          pages: [
+            {
+              heading: "All-Time Comfort & Mind-Bending Shows",
+              body: "• Severance — Corporate mystery meets surreal psychological precision.\n• Dark — Tightly woven time-loop storytelling where every detail matters.\n• Arcane — Painterly visual storytelling and unforgettable character tragedy.\n• Fleabag — Razor-sharp wit, fourth-wall vulnerability, and raw humanity."
+            },
+            {
+              heading: "Cozy Rewatches & Sci-Fi Gems",
+              body: "• Gilmore Girls — Peak autumn comfort and rapid-fire banter.\n• The Good Place — Philosophy disguised as a warm, hilarious sitcom.\n• Silo — Claustrophobic world-building and slow-burn mystery.\n• Brooklyn Nine-Nine — Instant serotonin after long debugging sessions."
+            }
+          ]
+        },
+
+        // --- MIDDLE SHELF: Mind, Self & Science ---
+        {
+          id: "book-mentalhealth",
+          shelf: 1, // Middle
+          title: "Mental Health and Why Many People Do Not Understand",
+          spineLabel: "Mental Health Truths",
+          spineColor: "#b8d4e8",
+          textColor: "#4a354f",
+          category: "Middle Shelf • Reflections",
+          pages: [
+            {
+              heading: "The Invisible Weight",
+              body: "People readily respect a fractured bone because an X-ray makes pain visible. When exhaustion, anxiety, or burnout lives inside nervous system dysregulation, society often mislabels it as laziness or overthinking.\n\nInvisible struggles require empathy without demanding a visible bruise first."
+            },
+            {
+              heading: "Bridging the Understanding Gap",
+              body: "• Advice like 'just stay positive' skips validation and deepens isolation.\n• Executive dysfunction isn't a lack of care—it's an overloaded cognitive circuit.\n• Listening without immediately trying to 'fix' someone is often the deepest medicine."
+            }
+          ]
+        },
+        {
+          id: "book-selfdiscovery",
+          shelf: 1,
+          title: "My Journey of Self Discovery",
+          spineLabel: "Self Discovery",
+          spineColor: "#f5b8c8",
+          textColor: "#4a354f",
+          category: "Middle Shelf • Personal Essay",
+          pages: [
+            {
+              heading: "Unlearning Who I Was Told to Be",
+              body: "Self-discovery rarely arrives as a single lightning bolt. For me, it happened in quiet moments—building hardware at midnight, writing stories nobody asked for, and noticing which activities energized me versus which merely earned applause."
+            },
+            {
+              heading: "Notes to My Future Self",
+              body: "1. Curiosity is a better compass than external validation.\n2. Rest is part of the creative cycle, not a reward after burnout.\n3. You are allowed to be both deeply analytical and unapologetically soft."
+            }
+          ]
+        },
+        {
+          id: "book-pcod",
+          shelf: 1,
+          title: "Psychology, Neuroscience and PCOD: Holy Trinity of Women's Nightmare",
+          spineLabel: "Psych, Neuro & PCOD",
+          spineColor: "#d4bdf0",
+          textColor: "#4a354f",
+          category: "Middle Shelf • Health & Neuroscience",
+          pages: [
+            {
+              heading: "When Hormones, Brain & Mood Collide",
+              body: "PCOD is too often reduced to a reproductive checklist, ignoring the profound feedback loop between insulin resistance, cortisol spikes, neuroinflammation, and mood regulation.\n\nFluctuating androgens and blood-sugar crashes directly alter serotonin and dopamine signaling."
+            },
+            {
+              heading: "Why Holistic Literacy Matters",
+              body: "When brain fog, sudden anxiety, and fatigue hit simultaneously, understanding the neuro-endocrine connection replaces self-blame with targeted care.\n\nCircadian rhythm stability, strength training, low-glycemic nourishment, and stress buffering treat the whole system—not just isolated lab numbers."
+            }
+          ]
+        },
+
+        // --- BOTTOM SHELF: Original Short Stories ---
+        {
+          id: "book-babysitter",
+          shelf: 2, // Bottom
+          title: "The Babysitter",
+          spineLabel: "The Babysitter",
+          spineColor: "#e6a4b4",
+          textColor: "#4a354f",
+          category: "Bottom Shelf • Original Short Story",
+          pages: [
+            {
+              heading: "Chapter I — The Rules on the Fridge",
+              body: "The house on Elm Ridge smelled of lavender wax and old rain. Mrs. Menon left three instructions clipped beneath a porcelain butterfly magnet: lock the conservatory door at nine, never answer the landline after midnight, and keep Leo's nightlight on.\n\nAt 11:47 PM, the hallway floorboards creaked—from inside the locked conservatory."
+            },
+            {
+              heading: "Chapter II — Footsteps Upstairs",
+              body: "Maya checked the monitor. Leo was fast asleep, clutching his plush rabbit. Yet on the audio feed, a soft voice hummed the exact lullaby Mrs. Menon had sung in the driveway twenty minutes earlier.\n\nWhen Maya looked down at the fridge magnet, the note had changed: 'Don't look in the crib.'"
+            }
+          ]
+        },
+        {
+          id: "book-mom",
+          shelf: 2,
+          title: "Mom, Do You Love Me?",
+          spineLabel: "Mom, Do You Love Me?",
+          spineColor: "#a8d1b5",
+          textColor: "#4a354f",
+          category: "Bottom Shelf • Original Short Story",
+          pages: [
+            {
+              heading: "Part I — Unspoken Languages",
+              body: "In our house, love was never packaged in effortless three-word confessions. It arrived as cut fruit placed silently beside my keyboard at midnight, a shawl draped over my shoulders during winter exams, and a doorway glance that lingered three seconds too long."
+            },
+            {
+              heading: "Part II — The Question Asked Out Loud",
+              body: "The evening I finally asked, 'Mom, do you love me?' she paused with a teacup in her hands, startled that something so woven into her every breath could ever sound invisible.\n\nSometimes two generations speak entirely different dialects of devotion—and learning to translate them heals both."
+            }
+          ]
+        },
+        {
+          id: "book-mahaayaana",
+          shelf: 2,
+          title: "Mahaayaana",
+          spineLabel: "Mahaayaana",
+          spineColor: "#f2c68d",
+          textColor: "#4a354f",
+          category: "Bottom Shelf • Original Short Story",
+          pages: [
+            {
+              heading: "Prologue — The Great Crossing",
+              body: "Where the Western Ghats dissolve into mist and river estuaries meet the Arabian Sea, travelers speak of Mahaayaana—not a destination on cartographers' parchment, but the inner passage between who we were and what we dare to become."
+            },
+            {
+              heading: "Fragment — Lanterns on the Water",
+              body: "Every dusk, clay lamps drifted downstream carrying one memory the bearer was ready to release. Aarav stood on the moss-slick steps holding two lanterns: one for the past he clung to, and one for the horizon waiting beyond the fog."
+            }
+          ]
+        }
+      ],
+
+      // 4. Workdesk Laptop (Windows 11 Desktop Projects)
+      projects: [
+        {
+          id: "proj-hairclip",
+          name: "Sims Needs LCD Hairclip",
+          shortName: "Sims LCD Clip",
+          icon: "💎",
+          tag: "Wearable Electronics",
+          demoUrl: "https://example.com/demos/sims-lcd-hairclip",
+          summary: "A wearable hairclip featuring a miniature color LCD & Plumbob LED that displays live Sims-style Need Bars (Energy, Social, Focus, Hunger, Fun) toggled via gesture/app.",
+          simType: "sims"
+        },
+        {
+          id: "proj-cyberdeck",
+          name: "Raspberry Pi Mini Cyberdeck",
+          shortName: "Pi Cyberdeck",
+          icon: "📟",
+          tag: "Embedded Linux Hardware",
+          demoUrl: "https://example.com/demos/raspberry-pi-cyberdeck",
+          summary: "Custom compact portable cyberdeck built around a Raspberry Pi, high-contrast mini display, tactile mechanical switches, and custom 3D-printed enclosure.",
+          simType: "cyberdeck"
+        },
+        {
+          id: "proj-aibuddy",
+          name: "Voice Desk AI Buddy",
+          shortName: "Desk AI Buddy",
+          icon: "🎙️",
+          tag: "Edge AI + MongoDB Cloud",
+          demoUrl: "https://example.com/demos/desk-ai-buddy",
+          summary: "Hardware desk companion that records spoken thoughts, transcribes locally via Whisper, polishes prose with an LLM, and syncs structured notes to MongoDB Atlas.",
+          simType: "aibuddy"
+        },
+        {
+          id: "proj-nfcring",
+          name: "NFC Networking Event Ring",
+          shortName: "NFC LinkedIn Ring",
+          icon: "💍",
+          tag: "NFC / Smart Jewelry",
+          demoUrl: "https://example.com/demos/nfc-networking-ring",
+          summary: "Resin-sealed NTAG215 smart ring programmed for instant tap-to-connect LinkedIn profile & digital portfolio handshakes at tech meetups.",
+          simType: "nfcring"
+        }
+      ],
+
+      // 5. Workdesk R36S Handheld Games (mamuso.dev cassette shelf + playable browser games)
+      games: [
+        {
+          id: "game-pet",
+          title: "Pawfect Wardrobe",
+          subtitle: "Cozy Pet Dress-Up Studio",
+          itchUrl: "https://itch.io/embed/dummy-pawfect-wardrobe",
+          coverBg: "linear-gradient(135deg, #ffb6cf 0%, #ffe6f0 100%)",
+          badge: "IN DEV • COZY",
+          engine: "pet"
+        },
+        {
+          id: "game-farm",
+          title: "Sunpetal Valley",
+          subtitle: "Solo Farm, Decor & TV Shop",
+          itchUrl: "https://itch.io/embed/dummy-sunpetal-valley",
+          coverBg: "linear-gradient(135deg, #9ad4a6 0%, #e7f7d4 100%)",
+          badge: "DREAM PROJECT",
+          engine: "farm"
+        },
+        {
+          id: "game-coin",
+          title: "Starcoin Dash",
+          subtitle: "Retro Platform Coin Runner",
+          itchUrl: "https://itch.io/embed/dummy-starcoin-dash",
+          coverBg: "linear-gradient(135deg, #9fd3f7 0%, #fef0b8 100%)",
+          badge: "ARCADE",
+          engine: "coin"
+        },
+        {
+          id: "game-cook",
+          title: "Cozy Kitchen Rush",
+          subtitle: "Aesthetic Bento & Pastry Chef",
+          itchUrl: "https://itch.io/embed/dummy-cozy-kitchen",
+          coverBg: "linear-gradient(135deg, #f8c49c 0%, #fff0dc 100%)",
+          badge: "COOKING",
+          engine: "cook"
+        },
+        {
+          id: "game-jet",
+          title: "Skywing Interceptor",
+          subtitle: "Enemy Freighter Jet Shooter",
+          itchUrl: "https://itch.io/embed/dummy-skywing-interceptor",
+          coverBg: "linear-gradient(135deg, #b8a9eb 0%, #e4dcfa 100%)",
+          badge: "SHMUP",
+          engine: "jet"
+        }
+      ],
+
+      // 6. Wall of Travel Destinations (9 Interactive Framed Photos)
+      destinations: [
+        {
+          id: "dest-goa",
+          name: "Goa",
+          subtitle: "Golden palms, pastel Latin quarters & sunset tides",
+          themeColor: "#f7b29c",
+          photos: [
+            { caption: "Fontainhas pastel streets at golden hour", palette: ["#f7b29c", "#f9e0b8", "#7ca382"] },
+            { caption: "Quiet South Goa shoreline waves", palette: ["#8ecae6", "#f4d5b8", "#ffb5a7"] },
+            { caption: "Breezy coastal cafe mornings", palette: ["#b7e4c7", "#fde4cf", "#ffcfd2"] }
+          ]
+        },
+        {
+          id: "dest-maharashtra",
+          name: "Maharashtra (Waterfalls)",
+          subtitle: "Monsoon mist & roaring Sahyadri cascades",
+          themeColor: "#89c2d9",
+          photos: [
+            { caption: "Emerald cliffs veiled in monsoon clouds", palette: ["#6b9080", "#a4c3b2", "#cce3de"] },
+            { caption: "Twin waterfalls plunging into misty valleys", palette: ["#89c2d9", "#52796f", "#cad2c5"] },
+            { caption: "Rain-drenched trek along basalt ridges", palette: ["#74a892", "#b5d6c6", "#e9f5db"] }
+          ]
+        },
+        {
+          id: "dest-vietnam",
+          name: "Vietnam",
+          subtitle: "Lantern-lit rivers, limestone karsts & egg coffee",
+          themeColor: "#f4a261",
+          photos: [
+            { caption: "Hoi An silk lanterns glowing over the Thu Bon river", palette: ["#f4a261", "#e76f51", "#2a9d8f"] },
+            { caption: "Limestone karsts rising out of emerald waters", palette: ["#52b788", "#95d5b2", "#d8f3dc"] },
+            { caption: "Morning egg coffee on a balcony overlooking Hanoi", palette: ["#ddb892", "#ede0d4", "#b08968"] }
+          ]
+        },
+        {
+          id: "dest-pondicherry",
+          name: "Pondicherry",
+          subtitle: "Bougainvillea walls, mustard villas & Promenade breeze",
+          themeColor: "#f28482",
+          photos: [
+            { caption: "Magenta bougainvillea spilling over yellow colonial walls", palette: ["#f6bd60", "#f28482", "#84a59d"] },
+            { caption: "Sunrise stroll along Rock Beach promenade", palette: ["#a8dadc", "#f1faee", "#ffb4a2"] },
+            { caption: "Quiet courtyard bakery in White Town", palette: ["#f7ede2", "#f5cac3", "#84a59d"] }
+          ]
+        },
+        {
+          id: "dest-kodaikanal",
+          name: "Kodaikanal",
+          subtitle: "Pine forests, floating clouds & starlit hilltops",
+          themeColor: "#95b8d1",
+          photos: [
+            { caption: "Misty pine woods along Coaker's Walk", palette: ["#6b9080", "#a4c3b2", "#eaf4f4"] },
+            { caption: "Boating across glassy Kodaikanal Lake", palette: ["#95b8d1", "#b8e0d2", "#d6eadf"] },
+            { caption: "Hot chocolate above a sea of valley clouds", palette: ["#cdb4db", "#ffc8dd", "#bde0fe"] }
+          ]
+        },
+        {
+          id: "dest-wayanad",
+          name: "Wayanad",
+          subtitle: "Spice estates, bamboo groves & misty peaks",
+          themeColor: "#84a98c",
+          photos: [
+            { caption: "Rolling tea & cardamom hills after rain", palette: ["#52796f", "#84a98c", "#cad2c5"] },
+            { caption: "Edakkal hillside trails & forest canopy", palette: ["#6a994e", "#a7c957", "#f2e8cf"] },
+            { caption: "Calm twilight over Banasura waters", palette: ["#7f9eb2", "#b8d4e3", "#f3d5b5"] }
+          ]
+        },
+        {
+          id: "dest-mysore",
+          name: "Mysore",
+          subtitle: "Royal arches, jasmine markets & heritage boulevards",
+          themeColor: "#e9c46a",
+          photos: [
+            { caption: "Illuminated palace domes against twilight sky", palette: ["#e9c46a", "#f4a261", "#6d597a"] },
+            { caption: "Devaraja Market colors & sandalwood scents", palette: ["#ffb703", "#fb8500", "#ffccd5"] },
+            { caption: "Evening breeze atop Chamundi Hill", palette: ["#b5838d", "#e5989b", "#ffcdb2"] }
+          ]
+        },
+        {
+          id: "dest-bangalore",
+          name: "Bangalore",
+          subtitle: "Rain-washed avenues, Cubbon mornings & cozy cafes",
+          themeColor: "#b5838d",
+          photos: [
+            { caption: "Pink tabebuia blossoms lining quiet Indiranagar lanes", palette: ["#ffafcc", "#ffc8dd", "#bde0fe"] },
+            { caption: "Sunday morning canopy walk in Cubbon Park", palette: ["#74c69d", "#95d5b2", "#d8f3dc"] },
+            { caption: "Filter coffee & rainy evening skies", palette: ["#a98467", "#dde5b6", "#adc178"] }
+          ]
+        },
+        {
+          id: "dest-honnavar",
+          name: "Honnavar",
+          subtitle: "Backwater boardwalks, Sharavathi river & golden coast",
+          themeColor: "#76c893",
+          photos: [
+            { caption: "Mangrove boardwalk winding through emerald backwaters", palette: ["#52b788", "#76c893", "#d9ed92"] },
+            { caption: "Sunset ferry crossing where Sharavathi meets the sea", palette: ["#f4a261", "#f7cad0", "#90e0ef"] },
+            { caption: "Quiet palm-fringed Eco Beach sands", palette: ["#99d98c", "#f3d5b5", "#a2d2ff"] }
+          ]
+        }
+      ]
+    };
+
+    /**
+     * =========================================================================
+     * PROCEDURAL ILLUSTRATED CANVAS TEXTURES (Matches Reference Vibe)
+     * =========================================================================
+     */
+    function createIllustratedTexture(width, height, drawFn) {
+      const c = document.createElement("canvas");
+      c.width = width;
+      c.height = height;
+      const ctx = c.getContext("2d");
+      drawFn(ctx, width, height);
+      const tex = new THREE.CanvasTexture(c);
+      tex.encoding = THREE.sRGBEncoding;
+      tex.anisotropy = 4;
+      return tex;
+    }
+
+    // 1. Pastel Pink & Lavender Striped Illustrated Wall Texture
+    const wallTexture = createIllustratedTexture(512, 512, (ctx, w, h) => {
+      ctx.fillStyle = "#f4c7d8";
+      ctx.fillRect(0, 0, w, h);
+      // Subtle vertical pastel stripes
+      ctx.fillStyle = "rgba(235, 179, 203, 0.45)";
+      for (let x = 0; x < w; x += 64) {
+        ctx.fillRect(x, 0, 28, h);
+      }
+      // Wainscoting / lower trim
+      ctx.fillStyle = "#e8d2e6";
+      ctx.fillRect(0, h * 0.76, w, h * 0.24);
+      ctx.strokeStyle = "#4a354f";
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(0, h * 0.76);
+      ctx.lineTo(w, h * 0.76);
+      ctx.moveTo(0, h * 0.79);
+      ctx.lineTo(w, h * 0.79);
+      ctx.stroke();
+    });
+
+    // 2. Warm Cream Wood Floor Texture
+    const floorTexture = createIllustratedTexture(512, 512, (ctx, w, h) => {
+      ctx.fillStyle = "#f3d8b6";
+      ctx.fillRect(0, 0, w, h);
+      const plankH = 64;
+      for (let y = 0; y < h; y += plankH) {
+        ctx.fillStyle = (y / plankH) % 2 === 0 ? "rgba(235, 198, 155, 0.35)" : "rgba(255, 241, 222, 0.35)";
+        ctx.fillRect(0, y, w, plankH);
+        ctx.strokeStyle = "#8c6966";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(w, y);
+        ctx.stroke();
+      }
+    });
+    floorTexture.wrapS = THREE.RepeatWrapping;
+    floorTexture.wrapT = THREE.RepeatWrapping;
+    floorTexture.repeat.set(4, 4);
+
+    // 3. Circular Pastel Butterfly Rug Texture (Hero centerpiece from reference!)
+    const rugTexture = createIllustratedTexture(1024, 1024, (ctx, w, h) => {
+      const cx = w / 2, cy = h / 2;
+      ctx.clearRect(0, 0, w, h);
+
+      // Outer cream/pink circle
+      ctx.beginPath();
+      ctx.arc(cx, cy, 480, 0, Math.PI * 2);
+      ctx.fillStyle = "#fce7ef";
+      ctx.fill();
+      ctx.lineWidth = 8;
+      ctx.strokeStyle = "#6c4f6e";
+      ctx.stroke();
+
+      // Inner sage vine ring
+      ctx.beginPath();
+      ctx.arc(cx, cy, 430, 0, Math.PI * 2);
+      ctx.lineWidth = 5;
+      ctx.strokeStyle = "#7ca382";
+      ctx.stroke();
+
+      // Decorative botanical leaves around border
+      for (let i = 0; i < 16; i++) {
+        const ang = (i / 16) * Math.PI * 2;
+        const rx = cx + Math.cos(ang) * 430;
+        const ry = cy + Math.sin(ang) * 430;
+        ctx.save();
+        ctx.translate(rx, ry);
+        ctx.rotate(ang + Math.PI / 2);
+        ctx.fillStyle = i % 2 === 0 ? "#8cb592" : "#f4a7c0";
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 14, 26, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = "#5b415e";
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Inner soft blush medallion
+      ctx.beginPath();
+      ctx.arc(cx, cy, 340, 0, Math.PI * 2);
+      ctx.fillStyle = "#f9d5e2";
+      ctx.fill();
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = "#d98ca6";
+      ctx.stroke();
+
+      // Large Center Butterfly Motif
+      function drawWing(side) {
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.scale(side, 1);
+
+        // Upper wing
+        ctx.beginPath();
+        ctx.moveTo(10, -10);
+        ctx.bezierCurveTo(130, -190, 290, -130, 250, 10);
+        ctx.bezierCurveTo(220, 75, 90, 45, 10, 10);
+        ctx.closePath();
+        ctx.fillStyle = "#f29cb8";
+        ctx.fill();
+        ctx.lineWidth = 6;
+        ctx.strokeStyle = "#6c4f6e";
+        ctx.stroke();
+
+        // Upper wing inner petal
+        ctx.beginPath();
+        ctx.ellipse(135, -55, 55, 32, -0.35, 0, Math.PI * 2);
+        ctx.fillStyle = "#fbd4e2";
+        ctx.fill();
+
+        // Lower wing
+        ctx.beginPath();
+        ctx.moveTo(10, 10);
+        ctx.bezierCurveTo(140, 35, 220, 150, 145, 215);
+        ctx.bezierCurveTo(80, 250, 25, 140, 8, 35);
+        ctx.closePath();
+        ctx.fillStyle = "#e6b8e0";
+        ctx.fill();
+        ctx.lineWidth = 6;
+        ctx.strokeStyle = "#6c4f6e";
+        ctx.stroke();
+
+        ctx.restore();
+      }
+      drawWing(1);
+      drawWing(-1);
+
+      // Butterfly body & antennae
+      ctx.fillStyle = "#6c4f6e";
+      ctx.beginPath();
+      ctx.ellipse(cx, cy + 15, 12, 85, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = "#6c4f6e";
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.moveTo(cx - 4, cy - 65);
+      ctx.quadraticCurveTo(cx - 35, cy - 125, cx - 50, cy - 115);
+      ctx.moveTo(cx + 4, cy - 65);
+      ctx.quadraticCurveTo(cx + 35, cy - 125, cx + 50, cy - 115);
+      ctx.stroke();
+    });
+
+    // 4. Arched Stained-Glass Window Texture (Matches reference arched window!)
+    const windowTexture = createIllustratedTexture(512, 768, (ctx, w, h) => {
+      ctx.clearRect(0, 0, w, h);
+      // Sky gradient inside Gothic arch
+      const grad = ctx.createLinearGradient(0, 0, 0, h);
+      grad.addColorStop(0, "#cfe6ff");
+      grad.addColorStop(0.55, "#f7d6e6");
+      grad.addColorStop(1, "#fff1d6");
+
+      ctx.beginPath();
+      ctx.moveTo(30, h - 20);
+      ctx.lineTo(30, h * 0.42);
+      ctx.quadraticCurveTo(30, 90, w / 2, 24);
+      ctx.quadraticCurveTo(w - 30, 90, w - 30, h * 0.42);
+      ctx.lineTo(w - 30, h - 20);
+      ctx.closePath();
+      ctx.fillStyle = grad;
+      ctx.fill();
+
+      // Soft clouds & distant pastel hills
+      ctx.fillStyle = "rgba(255,255,255,0.75)";
+      ctx.beginPath();
+      ctx.arc(170, 290, 55, 0, Math.PI * 2);
+      ctx.arc(225, 280, 68, 0, Math.PI * 2);
+      ctx.arc(285, 295, 50, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = "#b7d8be";
+      ctx.beginPath();
+      ctx.ellipse(180, h - 30, 190, 110, 0, Math.PI, Math.PI * 2);
+      ctx.fill();
+
+      // Sage-green & lavender gothic mullions + outer frame
+      ctx.strokeStyle = "#7ca382";
+      ctx.lineWidth = 22;
+      ctx.beginPath();
+      ctx.moveTo(30, h - 20);
+      ctx.lineTo(30, h * 0.42);
+      ctx.quadraticCurveTo(30, 90, w / 2, 24);
+      ctx.quadraticCurveTo(w - 30, 90, w - 30, h * 0.42);
+      ctx.lineTo(w - 30, h - 20);
+      ctx.closePath();
+      ctx.stroke();
+
+      ctx.lineWidth = 10;
+      ctx.beginPath();
+      ctx.moveTo(w / 2, 28);
+      ctx.lineTo(w / 2, h - 20);
+      ctx.moveTo(35, h * 0.45);
+      ctx.lineTo(w - 35, h * 0.45);
+      ctx.moveTo(35, h * 0.72);
+      ctx.lineTo(w - 35, h * 0.72);
+      ctx.stroke();
+
+      // Dark plum comic outline
+      ctx.strokeStyle = "#4a354f";
+      ctx.lineWidth = 5;
+      ctx.stroke();
+    });
+
+    // 5. Destination Painting Texture Generator
+    function createDestinationFrameTexture(dest) {
+      return createIllustratedTexture(256, 320, (ctx, w, h) => {
+        const [c1, c2, c3] = dest.photos[0].palette;
+        const grad = ctx.createLinearGradient(0, 0, 0, h);
+        grad.addColorStop(0, c1);
+        grad.addColorStop(0.55, c2);
+        grad.addColorStop(1, c3);
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, w, h);
+
+        // Stylized sun/moon & hills
+        ctx.fillStyle = "rgba(255, 250, 240, 0.85)";
+        ctx.beginPath();
+        ctx.arc(w * 0.68, h * 0.28, 28, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = c3;
+        ctx.beginPath();
+        ctx.moveTo(0, h * 0.72);
+        ctx.quadraticCurveTo(w * 0.35, h * 0.52, w * 0.7, h * 0.68);
+        ctx.quadraticCurveTo(w * 0.88, h * 0.60, w, h * 0.66);
+        ctx.lineTo(w, h);
+        ctx.lineTo(0, h);
+        ctx.closePath();
+        ctx.fill();
+
+        // Bottom caption strip
+        ctx.fillStyle = "rgba(253, 246, 236, 0.92)";
+        ctx.fillRect(14, h - 54, w - 28, 38);
+        ctx.strokeStyle = "#4a354f";
+        ctx.lineWidth = 3;
+        ctx.strokeRect(14, h - 54, w - 28, 38);
+
+        ctx.fillStyle = "#4a354f";
+        ctx.font = "bold 17px Quicksand, sans-serif";
+        ctx.textAlign = "center";
+        const shortTitle = dest.name.split(" (")[0];
+        ctx.fillText(shortTitle, w / 2, h - 29);
+      });
+    }
+
+    /**
+     * =========================================================================
+     * THREE.JS 3D FIRST-PERSON ROOM ENGINE
+     * =========================================================================
+     */
+    const canvas = document.getElementById("room-canvas");
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.outputEncoding = THREE.sRGBEncoding;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color("#e8c8dc");
+    scene.fog = new THREE.FogExp2("#f4d5e3", 0.018);
+
+    const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.1, 60);
+    // Start near entrance looking toward the center butterfly rug & room
+    const player = {
+      x: 0,
+      y: 2.35, // Eye height in our cozy room scale
+      z: 6.4,
+      yaw: 0,    // 0 looks toward -Z (North wall)
+      pitch: -0.05,
+      speed: 5.2,
+      rotSpeed: 1.85
+    };
+
+    // Warm Sunlight + Soft Lavender/Pink Ambient Illumination
+    const hemiLight = new THREE.HemisphereLight("#fff7fa", "#d6b8d8", 0.92);
+    scene.add(hemiLight);
+
+    const sunLight = new THREE.DirectionalLight("#fff1dc", 0.85);
+    sunLight.position.set(7, 10, -4);
+    sunLight.castShadow = true;
+    sunLight.shadow.mapSize.width = 1024;
+    sunLight.shadow.mapSize.height = 1024;
+    scene.add(sunLight);
+
+    const fillLight = new THREE.PointLight("#ffd6e7", 0.45, 22);
+    fillLight.position.set(-4, 4.5, 2);
+    scene.add(fillLight);
+
+    // Helper: Add dark-plum illustrated outline edges to any Box/Mesh
+    function addComicOutline(mesh, thresholdAngle = 25) {
+      const edges = new THREE.EdgesGeometry(mesh.geometry, thresholdAngle);
+      const line = new THREE.LineSegments(
+        edges,
+        new THREE.LineBasicMaterial({ color: "#4a354f", linewidth: 1 })
+      );
+      mesh.add(line);
+    }
+
+    function makeBox(w, h, d, colorOrMat, outline = true) {
+      const geo = new THREE.BoxGeometry(w, h, d);
+      const mat = typeof colorOrMat === "string"
+        ? new THREE.MeshLambertMaterial({ color: colorOrMat })
+        : colorOrMat;
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      if (outline) addComicOutline(mesh);
+      return mesh;
+    }
+
+    // Room Dimensions: Width = 16 (-8 to +8), Depth = 16 (-8 to +8), Height = 6.2
+    const ROOM_HALF = 8;
+    const WALL_H = 6.2;
+
+    // Floor
+    const floor = new THREE.Mesh(
+      new THREE.PlaneGeometry(16, 16),
+      new THREE.MeshLambertMaterial({ map: floorTexture })
+    );
+    floor.rotation.x = -Math.PI / 2;
+    floor.receiveShadow = true;
+    scene.add(floor);
+
+    // Ceiling
+    const ceiling = new THREE.Mesh(
+      new THREE.PlaneGeometry(16, 16),
+      new THREE.MeshLambertMaterial({ color: "#fbeaf1" })
+    );
+    ceiling.rotation.x = Math.PI / 2;
+    ceiling.position.y = WALL_H;
+    scene.add(ceiling);
+
+    // Walls (North -Z, South +Z, West -X, East +X)
+    const wallMat = new THREE.MeshLambertMaterial({ map: wallTexture });
+    const northWall = new THREE.Mesh(new THREE.PlaneGeometry(16, WALL_H), wallMat);
+    northWall.position.set(0, WALL_H / 2, -ROOM_HALF);
+    scene.add(northWall);
+
+    const southWall = new THREE.Mesh(new THREE.PlaneGeometry(16, WALL_H), wallMat);
+    southWall.rotation.y = Math.PI;
+    southWall.position.set(0, WALL_H / 2, ROOM_HALF);
+    scene.add(southWall);
+
+    const westWall = new THREE.Mesh(new THREE.PlaneGeometry(16, WALL_H), wallMat);
+    westWall.rotation.y = Math.PI / 2;
+    westWall.position.set(-ROOM_HALF, WALL_H / 2, 0);
+    scene.add(westWall);
+
+    const eastWall = new THREE.Mesh(new THREE.PlaneGeometry(16, WALL_H), wallMat);
+    eastWall.rotation.y = -Math.PI / 2;
+    eastWall.position.set(ROOM_HALF, WALL_H / 2, 0);
+    scene.add(eastWall);
+
+    // Center Circular Butterfly Rug
+    const rugMesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(6.4, 6.4),
+      new THREE.MeshBasicMaterial({ map: rugTexture, transparent: true })
+    );
+    rugMesh.rotation.x = -Math.PI / 2;
+    rugMesh.position.set(0, 0.015, 0.2);
+    scene.add(rugMesh);
+
+    // Registry of Interactive Objects & Collision Boxes
+    const interactiveObjects = [];
+    const colliders = []; // { minX, maxX, minZ, maxZ }
+
+    function registerInteractive({ mesh, label, type, data, radius = 3.2 }) {
+      const worldPos = new THREE.Vector3();
+      mesh.updateMatrixWorld(true);
+      mesh.getWorldPosition(worldPos);
+      const entry = {
+        mesh,
+        basePos: mesh.position.clone(),
+        baseRot: mesh.rotation.clone(),
+        worldPos,
+        label,
+        type,
+        data,
+        radius,
+        shakePhase: Math.random() * Math.PI * 2
+      };
+      interactiveObjects.push(entry);
+      mesh.traverse((child) => {
+        if (child.isMesh) {
+          child.userData.interactiveEntry = entry;
+        }
+      });
+      return entry;
+    }
+
+    // Helper: Cute Potted Plant Builder
+    function buildPottedPlant(scale = 1, potColor = "#e7b5c8") {
+      const group = new THREE.Group();
+      const pot = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.24 * scale, 0.17 * scale, 0.34 * scale, 12),
+        new THREE.MeshLambertMaterial({ color: potColor })
+      );
+      pot.position.y = 0.17 * scale;
+      addComicOutline(pot, 35);
+      group.add(pot);
+
+      const leafColors = ["#7ca382", "#93bc99", "#658c6b"];
+      for (let i = 0; i < 7; i++) {
+        const leaf = new THREE.Mesh(
+          new THREE.SphereGeometry(0.16 * scale, 8, 8),
+          new THREE.MeshLambertMaterial({ color: leafColors[i % leafColors.length] })
+        );
+        const ang = (i / 7) * Math.PI * 2;
+        leaf.scale.set(1.2, 0.7, 1.5);
+        leaf.position.set(
+          Math.cos(ang) * 0.15 * scale,
+          (0.38 + (i % 3) * 0.08) * scale,
+          Math.sin(ang) * 0.15 * scale
+        );
+        group.add(leaf);
+      }
+      return group;
+    }
+
+    /**
+     * -------------------------------------------------------------------------
+     * 1. COZY BUTTERFLY BED + INTERACTIVE JOURNAL (West-North Corner)
+     * -------------------------------------------------------------------------
+     */
+    const bedGroup = new THREE.Group();
+    bedGroup.position.set(-5.6, 0, -4.4);
+    scene.add(bedGroup);
+    colliders.push({ minX: -7.6, maxX: -3.5, minZ: -6.4, maxZ: -2.3 });
+
+    // Bed Frame & Mattress
+    const bedBase = makeBox(3.4, 0.55, 3.8, "#f3dfc1");
+    bedBase.position.y = 0.275;
+    bedGroup.add(bedBase);
+
+    const mattress = makeBox(3.15, 0.42, 3.55, "#fff8fb");
+    mattress.position.set(0, 0.72, 0.05);
+    bedGroup.add(mattress);
+
+    // Soft Pink Blanket & Lavender Trim
+    const blanket = makeBox(3.22, 0.45, 2.35, "#f3a8c3");
+    blanket.position.set(0, 0.74, 0.62);
+    bedGroup.add(blanket);
+
+    const blanketFold = makeBox(3.24, 0.47, 0.35, "#d8c4f0");
+    blanketFold.position.set(0, 0.75, -0.45);
+    bedGroup.add(blanketFold);
+
+    // Pillow
+    const pillow = makeBox(1.5, 0.26, 0.75, "#ffffff");
+    pillow.position.set(0, 1.02, -1.15);
+    bedGroup.add(pillow);
+
+    // Sculpted Butterfly-Wing Headboard (Inspired by Reference Image!)
+    const wingTex = createIllustratedTexture(512, 256, (ctx, w, h) => {
+      ctx.clearRect(0, 0, w, h);
+      function drawHeadboardWing(dir) {
+        ctx.save();
+        ctx.translate(w / 2, h * 0.72);
+        ctx.scale(dir, 1);
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.bezierCurveTo(90, -170, 240, -140, 230, -25);
+        ctx.bezierCurveTo(220, 45, 90, 50, 0, 25);
+        ctx.closePath();
+        ctx.fillStyle = "#f49ebb";
+        ctx.fill();
+        ctx.lineWidth = 8;
+        ctx.strokeStyle = "#4a354f";
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.ellipse(125, -45, 58, 32, -0.25, 0, Math.PI * 2);
+        ctx.fillStyle = "#fcd8e6";
+        ctx.fill();
+        ctx.restore();
+      }
+      drawHeadboardWing(1);
+      drawHeadboardWing(-1);
+    });
+    const headboard = new THREE.Mesh(
+      new THREE.PlaneGeometry(3.8, 1.9),
+      new THREE.MeshLambertMaterial({ map: wingTex, transparent: true, side: THREE.DoubleSide })
+    );
+    headboard.position.set(0, 1.55, -1.82);
+    bedGroup.add(headboard);
+
+    // Interactive Journal resting on top of the bed!
+    const journalGroup = new THREE.Group();
+    journalGroup.position.set(0.35, 1.02, 0.25);
+    journalGroup.rotation.y = 0.28;
+    bedGroup.add(journalGroup);
+
+    const journalCover = makeBox(0.68, 0.09, 0.88, "#c8a9e6");
+    journalGroup.add(journalCover);
+    const journalSpine = makeBox(0.08, 0.1, 0.9, "#7ca382");
+    journalSpine.position.x = -0.32;
+    journalGroup.add(journalSpine);
+    const journalBadge = makeBox(0.28, 0.105, 0.24, "#ffd5e5");
+    journalGroup.add(journalBadge);
+
+    registerInteractive({
+      mesh: journalGroup,
+      label: "Secret Bedside Journal (Opens HTML File)",
+      type: "journal",
+      data: { file: PORTFOLIO_CONFIG.journalHtmlFile },
+      radius: 3.4
+    });
+
+    /**
+     * -------------------------------------------------------------------------
+     * 2. 3-TIER BOOKSHELF WITH VERTICAL BOOK SPINES & CUTE PROPS (North Wall)
+     * -------------------------------------------------------------------------
+     */
+    const shelfGroup = new THREE.Group();
+    shelfGroup.position.set(-1.8, 0, -7.25);
+    scene.add(shelfGroup);
+    colliders.push({ minX: -3.4, maxX: -0.2, minZ: -7.9, maxZ: -6.5 });
+
+    const shelfW = 2.9, shelfH = 3.9, shelfD = 0.72;
+    // Backboard & Side Uprights
+    const shelfBack = makeBox(shelfW, shelfH, 0.08, "#f7e8d0");
+    shelfBack.position.set(0, shelfH / 2, -shelfD / 2 + 0.04);
+    shelfGroup.add(shelfBack);
+
+    const leftUpright = makeBox(0.12, shelfH, shelfD, "#f3dfc1");
+    leftUpright.position.set(-shelfW / 2 + 0.06, shelfH / 2, 0);
+    shelfGroup.add(leftUpright);
+
+    const rightUpright = makeBox(0.12, shelfH, shelfD, "#f3dfc1");
+    rightUpright.position.set(shelfW / 2 - 0.06, shelfH / 2, 0);
+    shelfGroup.add(rightUpright);
+
+    // 4 Horizontal Planks creating 3 spacious tiers (Bottom, Middle, Top)
+    const tierY = [0.22, 1.32, 2.42, 3.55];
+    tierY.forEach((y) => {
+      const plank = makeBox(shelfW, 0.1, shelfD, "#f3dfc1");
+      plank.position.set(0, y, 0);
+      shelfGroup.add(plank);
+    });
+
+    // Cute Top Props: Potted Plants, Pastel Sculpture & Framed Mini Photo
+    const shelfPlantTop1 = buildPottedPlant(0.85, "#f4a7c0");
+    shelfPlantTop1.position.set(-1.05, 3.6, 0.05);
+    shelfGroup.add(shelfPlantTop1);
+
+    const shelfPlantTop2 = buildPottedPlant(0.75, "#c9b6e4");
+    shelfPlantTop2.position.set(1.08, 3.6, 0.05);
+    shelfGroup.add(shelfPlantTop2);
+
+    // Pastel Butterfly/Abstract Sculpture on Top Crown
+    const sculptureBase = makeBox(0.36, 0.08, 0.26, "#e8d2e6");
+    sculptureBase.position.set(0, 3.64, 0.05);
+    shelfGroup.add(sculptureBase);
+    const sculptureOrb = new THREE.Mesh(
+      new THREE.TorusKnotGeometry(0.16, 0.045, 48, 8),
+      new THREE.MeshLambertMaterial({ color: "#f6b8d0" })
+    );
+    sculptureOrb.position.set(0, 3.88, 0.05);
+    shelfGroup.add(sculptureOrb);
+
+    // Cute Props inside shelves (Photo frame on shelf 1, mini plant on shelf 2, sculpture on shelf 0)
+    const miniFrame = makeBox(0.34, 0.42, 0.06, "#f4a7c0");
+    miniFrame.position.set(1.02, 2.68, 0.06);
+    miniFrame.rotation.y = -0.25;
+    shelfGroup.add(miniFrame);
+
+    const midPlant = buildPottedPlant(0.58, "#93bc99");
+    midPlant.position.set(1.05, 1.37, 0.08);
+    shelfGroup.add(midPlant);
+
+    const botBear = new THREE.Mesh(
+      new THREE.SphereGeometry(0.16, 12, 12),
+      new THREE.MeshLambertMaterial({ color: "#f7d49c" })
+    );
+    botBear.position.set(1.02, 0.42, 0.06);
+    addComicOutline(botBear, 40);
+    shelfGroup.add(botBear);
+
+    // Arrange the 10 Interactive Books Vertically (Spine-Facing Outward!)
+    // Shelf index: 0 = Top (y=2.47), 1 = Middle (y=1.37), 2 = Bottom (y=0.27)
+    const shelfBaseY = [2.47, 1.37, 0.27];
+    const shelfCursorX = [-1.15, -1.15, -1.15];
+
+    PORTFOLIO_CONFIG.books.forEach((book) => {
+      const sIdx = book.shelf;
+      const spineW = 0.22;
+      const bookH = 0.78;
+      const bookD = 0.48;
+
+      // Spine canvas label texture
+      const spineTex = createIllustratedTexture(128, 384, (ctx, w, h) => {
+        ctx.fillStyle = book.spineColor;
+        ctx.fillRect(0, 0, w, h);
+        // Decorative gold/cream bands at top and bottom of spine
+        ctx.fillStyle = "rgba(255, 250, 240, 0.65)";
+        ctx.fillRect(0, 24, w, 14);
+        ctx.fillRect(0, h - 38, w, 14);
+
+        ctx.save();
+        ctx.translate(w / 2, h / 2);
+        ctx.rotate(-Math.PI / 2);
+        ctx.fillStyle = book.textColor;
+        ctx.font = "bold 20px Quicksand, sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(book.spineLabel, 0, 0);
+        ctx.restore();
+      });
+
+      const materials = [
+        new THREE.MeshLambertMaterial({ color: book.spineColor }), // Right
+        new THREE.MeshLambertMaterial({ color: book.spineColor }), // Left
+        new THREE.MeshLambertMaterial({ color: "#fff8ee" }),        // Top pages
+        new THREE.MeshLambertMaterial({ color: "#fff8ee" }),        // Bottom pages
+        new THREE.MeshLambertMaterial({ map: spineTex }),           // Front (+Z spine facing player!)
+        new THREE.MeshLambertMaterial({ color: "#fff8ee" })         // Back page edge
+      ];
+
+      const bookMesh = makeBox(spineW, bookH, bookD, materials, true);
+      bookMesh.position.set(
+        shelfCursorX[sIdx] + spineW / 2,
+        shelfBaseY[sIdx] + bookH / 2,
+        0.08
+      );
+      shelfCursorX[sIdx] += spineW + 0.06;
+      shelfGroup.add(bookMesh);
+
+      registerInteractive({
+        mesh: bookMesh,
+        label: `Read Book: "${book.title}"`,
+        type: "book",
+        data: book,
+        radius: 3.3
+      });
+    });
+
+    /**
+     * -------------------------------------------------------------------------
+     * 3. WORKDESK, CHAIR, STACKED BOOKS, LAPTOP & R36S CONSOLE (South-West)
+     * -------------------------------------------------------------------------
+     */
+    const deskGroup = new THREE.Group();
+    deskGroup.position.set(-5.4, 0, 3.8);
+    deskGroup.rotation.y = Math.PI / 2; // Facing toward center of room (+X)
+    scene.add(deskGroup);
+    colliders.push({ minX: -7.1, maxX: -3.9, minZ: 1.8, maxZ: 5.8 });
+
+    // Desk Tabletop & Legs
+    const deskTop = makeBox(3.4, 0.14, 1.55, "#f3dfc1");
+    deskTop.position.set(0, 1.45, 0);
+    deskGroup.add(deskTop);
+
+    [[-1.5, -0.62], [1.5, -0.62], [-1.5, 0.62], [1.5, 0.62]].forEach(([lx, lz]) => {
+      const leg = makeBox(0.14, 1.45, 0.14, "#e6c9a2");
+      leg.position.set(lx, 0.725, lz);
+      deskGroup.add(leg);
+    });
+
+    // Cute Pastel Desk Chair
+    const chairGroup = new THREE.Group();
+    chairGroup.position.set(-0.15, 0, 1.15);
+    deskGroup.add(chairGroup);
+    const chairSeat = makeBox(0.95, 0.14, 0.9, "#f5b0c9");
+    chairSeat.position.y = 0.85;
+    chairGroup.add(chairSeat);
+    const chairBack = makeBox(0.92, 0.85, 0.14, "#f5b0c9");
+    chairBack.position.set(0, 1.32, 0.38);
+    chairGroup.add(chairBack);
+    [[-0.36, -0.34], [0.36, -0.34], [-0.36, 0.34], [0.36, 0.34]].forEach(([cx, cz]) => {
+      const cLeg = makeBox(0.1, 0.85, 0.1, "#f3dfc1");
+      cLeg.position.set(cx, 0.425, cz);
+      chairGroup.add(cLeg);
+    });
+
+    // Neat Stack of Books on Left Side of Desk
+    const stackColors = ["#c9b6e4", "#f4a7c0", "#93bc99"];
+    stackColors.forEach((col, i) => {
+      const sb = makeBox(0.62, 0.11, 0.46, col);
+      sb.position.set(-1.18, 1.57 + i * 0.11, -0.15);
+      sb.rotation.y = (i - 1) * 0.12;
+      deskGroup.add(sb);
+    });
+
+    // Interactive Laptop (Center of Desk)
+    const laptopGroup = new THREE.Group();
+    laptopGroup.position.set(-0.12, 1.52, -0.08);
+    deskGroup.add(laptopGroup);
+
+    const laptopBase = makeBox(0.98, 0.05, 0.68, "#e6dff0");
+    laptopBase.position.y = 0.025;
+    laptopGroup.add(laptopBase);
+
+    const screenTex = createIllustratedTexture(256, 160, (ctx, w, h) => {
+      const g = ctx.createLinearGradient(0, 0, w, h);
+      g.addColorStop(0, "#9bc4f7");
+      g.addColorStop(0.5, "#d8b4f8");
+      g.addColorStop(1, "#fbcfe8");
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, w, h);
+      // Win 11 centered taskbar
+      ctx.fillStyle = "rgba(255,255,255,0.75)";
+      ctx.fillRect(0, h - 22, w, 22);
+      ctx.fillStyle = "#3b82f6";
+      ctx.fillRect(w / 2 - 16, h - 17, 12, 12);
+      ctx.fillStyle = "#ec4899";
+      ctx.fillRect(w / 2 + 2, h - 17, 12, 12);
+    });
+
+    const laptopLid = makeBox(0.98, 0.64, 0.04, "#d6cbe6");
+    laptopLid.position.set(0, 0.34, -0.32);
+    laptopLid.rotation.x = -0.18;
+    laptopGroup.add(laptopLid);
+
+    const laptopDisplay = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.9, 0.56),
+      new THREE.MeshBasicMaterial({ map: screenTex })
+    );
+    laptopDisplay.position.set(0, 0.34, -0.295);
+    laptopDisplay.rotation.x = -0.18;
+    laptopGroup.add(laptopDisplay);
+
+    registerInteractive({
+      mesh: laptopGroup,
+      label: "Workdesk Laptop (Windows 11 Hardware Projects)",
+      type: "laptop",
+      data: PORTFOLIO_CONFIG.projects,
+      radius: 3.4
+    });
+
+    // Interactive R36S Retro Handheld Console Laid Next to Laptop!
+    const r36sGroup = new THREE.Group();
+    r36sGroup.position.set(0.95, 1.56, 0.12);
+    r36sGroup.rotation.y = -0.32;
+    deskGroup.add(r36sGroup);
+
+    const r36sBody = makeBox(0.36, 0.08, 0.54, "#c9b6e4");
+    r36sGroup.add(r36sBody);
+
+    const r36sScreen = makeBox(0.28, 0.085, 0.24, "#2d2238");
+    r36sScreen.position.set(0, 0.005, -0.11);
+    r36sGroup.add(r36sScreen);
+
+    // D-pad & ABXY buttons detail
+    const dpad = makeBox(0.08, 0.09, 0.08, "#4a354f");
+    dpad.position.set(-0.09, 0.008, 0.12);
+    r36sGroup.add(dpad);
+
+    const abxy = makeBox(0.08, 0.09, 0.08, "#f39eb6");
+    abxy.position.set(0.09, 0.008, 0.12);
+    r36sGroup.add(abxy);
+
+    registerInteractive({
+      mesh: r36sGroup,
+      label: "R36S Handheld Console (Browse Game Cassettes)",
+      type: "r36s",
+      data: PORTFOLIO_CONFIG.games,
+      radius: 3.4
+    });
+
+    /**
+     * -------------------------------------------------------------------------
+     * 4. ARCHED WINDOW + PLANT SHELF (North-East Corner — Non-Interactive Props)
+     * -------------------------------------------------------------------------
+     */
+    const archedWindow = new THREE.Mesh(
+      new THREE.PlaneGeometry(2.6, 3.8),
+      new THREE.MeshBasicMaterial({ map: windowTexture, transparent: true })
+    );
+    archedWindow.position.set(3.2, 2.85, -7.94);
+    scene.add(archedWindow);
+
+    // Tiered Plant Shelf next to the Window
+    const plantShelfGroup = new THREE.Group();
+    plantShelfGroup.position.set(5.6, 0, -7.25);
+    scene.add(plantShelfGroup);
+    colliders.push({ minX: 4.5, maxX: 6.8, minZ: -7.9, maxZ: -6.5 });
+
+    [0.2, 1.2, 2.2].forEach((py, idx) => {
+      const pBoard = makeBox(1.8 - idx * 0.15, 0.08, 0.62, "#f3dfc1");
+      pBoard.position.set(0, py, 0);
+      plantShelfGroup.add(pBoard);
+
+      const pLeft = buildPottedPlant(0.75, idx % 2 === 0 ? "#f4a7c0" : "#e8d2e6");
+      pLeft.position.set(-0.45, py + 0.04, 0);
+      plantShelfGroup.add(pLeft);
+
+      const pRight = buildPottedPlant(0.68, "#93bc99");
+      pRight.position.set(0.45, py + 0.04, 0);
+      plantShelfGroup.add(pRight);
+    });
+
+    // Side rails for plant shelf
+    [-0.82, 0.82].forEach((rx) => {
+      const rail = makeBox(0.08, 2.5, 0.56, "#e6c9a2");
+      rail.position.set(rx, 1.25, 0);
+      plantShelfGroup.add(rail);
+    });
+
+    /**
+     * -------------------------------------------------------------------------
+     * 5. WALL FULL OF TRAVEL PICTURES (East Wall — 9 Interactive Destinations)
+     * -------------------------------------------------------------------------
+     */
+    const galleryGroup = new THREE.Group();
+    galleryGroup.position.set(7.92, 0, -2.2);
+    galleryGroup.rotation.y = -Math.PI / 2;
+    scene.add(galleryGroup);
+
+    // 3x3 Curated Salon Gallery Layout
+    const frameCoords = [
+      [-2.3, 3.65], [0, 3.8], [2.3, 3.65],
+      [-2.4, 2.35], [0, 2.45], [2.4, 2.35],
+      [-2.25, 1.1], [0, 1.15], [2.25, 1.1]
+    ];
+    const frameColors = ["#f4a7c0", "#c9b6e4", "#93bc99", "#f7d49c", "#f4a7c0", "#b8d4e8", "#c9b6e4", "#93bc99", "#f4a7c0"];
+
+    PORTFOLIO_CONFIG.destinations.forEach((dest, i) => {
+      const [fx, fy] = frameCoords[i];
+      const picGroup = new THREE.Group();
+      picGroup.position.set(fx, fy, 0);
+      galleryGroup.add(picGroup);
+
+      const outerFrame = makeBox(1.42, 1.04, 0.08, frameColors[i % frameColors.length]);
+      picGroup.add(outerFrame);
+
+      const artTex = createDestinationFrameTexture(dest);
+      const artPlane = new THREE.Mesh(
+        new THREE.PlaneGeometry(1.24, 0.86),
+        new THREE.MeshBasicMaterial({ map: artTex })
+      );
+      artPlane.position.z = 0.045;
+      picGroup.add(artPlane);
+
+      registerInteractive({
+        mesh: picGroup,
+        label: `Travel Album: ${dest.name}`,
+        type: "destination",
+        data: dest,
+        radius: 3.6
+      });
+    });
+
+    /**
+     * -------------------------------------------------------------------------
+     * 6. INTERACTIVE TV + SOFA & COFFEE TABLE (South-East Lounge)
+     * -------------------------------------------------------------------------
+     */
+    // TV Console & Interactive TV on East-South Wall
+    const tvStandGroup = new THREE.Group();
+    tvStandGroup.position.set(7.15, 0, 3.5);
+    tvStandGroup.rotation.y = -Math.PI / 2;
+    scene.add(tvStandGroup);
+    colliders.push({ minX: 6.4, maxX: 7.9, minZ: 2.0, maxZ: 5.0 });
+
+    const consoleBox = makeBox(2.4, 0.85, 0.72, "#f3dfc1");
+    consoleBox.position.y = 0.425;
+    tvStandGroup.add(consoleBox);
+
+    const tvGroup = new THREE.Group();
+    tvGroup.position.set(0, 1.65, 0.05);
+    tvStandGroup.add(tvGroup);
+
+    const tvBezel = makeBox(2.15, 1.28, 0.12, "#c9b6e4");
+    tvGroup.add(tvBezel);
+
+    const tvScreenTex = createIllustratedTexture(512, 288, (ctx, w, h) => {
+      const grad = ctx.createLinearGradient(0, 0, w, h);
+      grad.addColorStop(0, "#4a354f");
+      grad.addColorStop(1, "#7b5685");
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, w, h);
+
+      // Cute Play Button Triangle
+      ctx.fillStyle = "#ff9ebb";
+      ctx.beginPath();
+      ctx.arc(w / 2, h / 2 - 14, 44, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = "#fff8fb";
+      ctx.beginPath();
+      ctx.moveTo(w / 2 - 12, h / 2 - 32);
+      ctx.lineTo(w / 2 + 22, h / 2 - 14);
+      ctx.lineTo(w / 2 - 12, h / 2 + 4);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = "#fff8fb";
+      ctx.font = "bold 24px Quicksand, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("Watch My Intro Video", w / 2, h / 2 + 64);
+    });
+
+    const tvDisplay = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.96, 1.1),
+      new THREE.MeshBasicMaterial({ map: tvScreenTex })
+    );
+    tvDisplay.position.z = 0.065;
+    tvGroup.add(tvDisplay);
+
+    registerInteractive({
+      mesh: tvGroup,
+      label: "Interactive TV (Play Intro Video)",
+      type: "tv",
+      data: { videoId: PORTFOLIO_CONFIG.tvYoutubeVideoId, title: PORTFOLIO_CONFIG.tvIntroTitle },
+      radius: 3.8
+    });
+
+    // Cozy Sofa & Coffee Table facing the TV (Non-Interactive Props)
+    const loungeGroup = new THREE.Group();
+    loungeGroup.position.set(3.4, 0, 3.5);
+    loungeGroup.rotation.y = Math.PI / 2; // Facing TV (+X)
+    scene.add(loungeGroup);
+    colliders.push({ minX: 2.3, maxX: 5.5, minZ: 2.1, maxZ: 4.9 });
+
+    // Plush Lavender/Pink Sofa
+    const sofaBase = makeBox(2.5, 0.52, 1.05, "#d8c4f0");
+    sofaBase.position.set(0, 0.26, 0);
+    loungeGroup.add(sofaBase);
+
+    const sofaBack = makeBox(2.5, 0.85, 0.26, "#c9b6e4");
+    sofaBack.position.set(0, 0.78, -0.4);
+    loungeGroup.add(sofaBack);
+
+    [-1.12, 1.12].forEach((ax) => {
+      const arm = makeBox(0.26, 0.72, 1.05, "#c9b6e4");
+      arm.position.set(ax, 0.36, 0);
+      loungeGroup.add(arm);
+    });
+
+    // Throw Pillows
+    const cushion1 = makeBox(0.55, 0.45, 0.2, "#f5b0c9");
+    cushion1.position.set(-0.68, 0.72, -0.15);
+    cushion1.rotation.z = 0.18;
+    loungeGroup.add(cushion1);
+
+    const cushion2 = makeBox(0.55, 0.45, 0.2, "#fce4ec");
+    cushion2.position.set(0.68, 0.72, -0.15);
+    cushion2.rotation.z = -0.18;
+    loungeGroup.add(cushion2);
+
+    // Warm Cream Coffee Table in front of Sofa
+    const coffeeTable = makeBox(1.5, 0.44, 0.82, "#f3dfc1");
+    coffeeTable.position.set(0, 0.22, 1.45);
+    loungeGroup.add(coffeeTable);
+
+    const teacup = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.11, 0.08, 0.14, 12),
+      new THREE.MeshLambertMaterial({ color: "#f4a7c0" })
+    );
+    teacup.position.set(-0.25, 0.51, 1.45);
+    addComicOutline(teacup, 40);
+    loungeGroup.add(teacup);
+
+    /**
+     * =========================================================================
+     * MOVEMENT, CAMERA ROTATION (SPACE + LEFT/RIGHT) & PROXIMITY SHAKE
+     * =========================================================================
+     */
+    const keys = new Set();
+    let modalOpen = false;
+    let activeTarget = null;
+    let isDraggingLook = false;
+    let lastMouseX = 0;
+    let lastMouseY = 0;
+
+    // Quick-jump preset viewpoints
+    const quickSpots = {
+      bed:       { x: -3.2, z: -3.6, yaw: Math.PI / 2 },
+      bookshelf: { x: -1.8, z: -4.2, yaw: 0 },
+      desk:      { x: -2.8, z: 3.8,  yaw: Math.PI / 2 },
+      gallery:   { x: 4.5,  z: -2.2, yaw: -Math.PI / 2 },
+      tv:        { x: 4.8,  z: 3.5,  yaw: -Math.PI / 2 },
+      lounge:    { x: 1.5,  z: 1.2,  yaw: -Math.PI * 0.65 }
+    };
+
+    window.addEventListener("keydown", (e) => {
+      if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].includes(e.code)) {
+        if (!modalOpen) e.preventDefault();
+      }
+      keys.add(e.code);
+
+      if (e.code === "Escape" && modalOpen) {
+        closeModal();
+        return;
+      }
+
+      if (e.code === "Enter" && !modalOpen && activeTarget) {
+        e.preventDefault();
+        openInteractiveModal(activeTarget);
+      }
+    });
+
+    window.addEventListener("keyup", (e) => {
+      keys.delete(e.code);
+    });
+
+    // Optional Mouse Drag to Look Around Smoothly
+    canvas.addEventListener("mousedown", (e) => {
+      if (modalOpen) return;
+      isDraggingLook = true;
+      lastMouseX = e.clientX;
+      lastMouseY = e.clientY;
+    });
+
+    window.addEventListener("mousemove", (e) => {
+      if (!isDraggingLook || modalOpen) return;
+      const dx = e.clientX - lastMouseX;
+      const dy = e.clientY - lastMouseY;
+      lastMouseX = e.clientX;
+      lastMouseY = e.clientY;
+      player.yaw -= dx * 0.0045;
+      player.pitch = Math.max(-0.55, Math.min(0.55, player.pitch - dy * 0.0035));
+    });
+
+    window.addEventListener("mouseup", () => {
+      isDraggingLook = false;
+    });
+
+    // Direct Click on Any 3D Interactive Object
+    const raycaster = new THREE.Raycaster();
+    const centerNDC = new THREE.Vector2(0, 0);
+
+    canvas.addEventListener("click", (e) => {
+      if (modalOpen) return;
+      const rect = canvas.getBoundingClientRect();
+      const pointer = new THREE.Vector2(
+        ((e.clientX - rect.left) / rect.width) * 2 - 1,
+        -((e.clientY - rect.top) / rect.height) * 2 + 1
+      );
+      raycaster.setFromCamera(pointer, camera);
+      const hits = raycaster.intersectObjects(scene.children, true);
+      for (const hit of hits) {
+        if (hit.object.userData.interactiveEntry && hit.distance < 6.5) {
+          openInteractiveModal(hit.object.userData.interactiveEntry);
+          return;
+        }
+      }
+    });
+
+    // Touch controls binding
+    document.querySelectorAll("[data-key]").forEach((btn) => {
+      const code = btn.getAttribute("data-key");
+      btn.addEventListener("touchstart", (e) => { e.preventDefault(); keys.add(code); });
+      btn.addEventListener("touchend", () => keys.delete(code));
+    });
+    let touchRotDir = 0;
+    document.querySelectorAll("[data-rot]").forEach((btn) => {
+      const dir = Number(btn.getAttribute("data-rot"));
+      btn.addEventListener("touchstart", (e) => { e.preventDefault(); touchRotDir = dir; });
+      btn.addEventListener("touchend", () => { touchRotDir = 0; });
+    });
+
+    // Collision Check inside Room
+    function canMoveTo(nx, nz) {
+      const margin = 0.72;
+      if (nx < -ROOM_HALF + margin || nx > ROOM_HALF - margin) return false;
+      if (nz < -ROOM_HALF + margin || nz > ROOM_HALF - margin) return false;
+      for (const box of colliders) {
+        if (nx > box.minX - 0.35 && nx < box.maxX + 0.35 && nz > box.minZ - 0.35 && nz < box.maxZ + 0.35) {
+          return false;
+        }
+      }
+      return true;
+    }
+
+    const promptEl = document.getElementById("interact-prompt");
+    const promptLabelEl = document.getElementById("interact-label");
+    const reticleEl = document.getElementById("reticle");
+
+    function updatePlayerAndProximity(dt, elapsed) {
+      if (modalOpen) return;
+
+      const spaceHeld = keys.has("Space");
+      const leftPressed = keys.has("ArrowLeft") || keys.has("KeyA");
+      const rightPressed = keys.has("ArrowRight") || keys.has("KeyD");
+      const upPressed = keys.has("ArrowUp") || keys.has("KeyW");
+      const downPressed = keys.has("ArrowDown") || keys.has("KeyS");
+
+      // 1. Spacebar + Left/Right Arrow Key -> Pan / Rotate Camera Yaw!
+      if (spaceHeld) {
+        if (leftPressed) player.yaw += player.rotSpeed * dt;
+        if (rightPressed) player.yaw -= player.rotSpeed * dt;
+      }
+      if (touchRotDir !== 0) {
+        player.yaw -= touchRotDir * player.rotSpeed * dt;
+      }
+
+      // 2. Arrow Keys -> Move in Any Direction Relative to Camera Yaw
+      let forwardInput = 0;
+      let strafeInput = 0;
+      if (upPressed) forwardInput += 1;
+      if (downPressed) forwardInput -= 1;
+      if (!spaceHeld) {
+        if (leftPressed) strafeInput -= 1;
+        if (rightPressed) strafeInput += 1;
+      }
+
+      if (forwardInput !== 0 || strafeInput !== 0) {
+        const len = Math.hypot(forwardInput, strafeInput);
+        forwardInput /= len;
+        strafeInput /= len;
+
+        const sinY = Math.sin(player.yaw);
+        const cosY = Math.cos(player.yaw);
+        // Forward vector is (-sinY, -cosY), Right vector is (cosY, -sinY)
+        const vx = (-sinY * forwardInput + cosY * strafeInput) * player.speed * dt;
+        const vz = (-cosY * forwardInput - sinY * strafeInput) * player.speed * dt;
+
+        if (canMoveTo(player.x + vx, player.z)) player.x += vx;
+        if (canMoveTo(player.x, player.z + vz)) player.z += vz;
+
+        // Subtle walking head-bob
+        camera.position.y = player.y + Math.sin(elapsed * 10) * 0.035;
+      } else {
+        camera.position.y += (player.y - camera.position.y) * 0.15;
+      }
+
+      camera.position.x = player.x;
+      camera.position.z = player.z;
+      camera.rotation.order = "YXZ";
+      camera.rotation.y = player.yaw;
+      camera.rotation.x = player.pitch;
+
+      // 3. Proximity & Gaze Detection -> Shake Nearby Interactive Object!
+      raycaster.setFromCamera(centerNDC, camera);
+      const centerHits = raycaster.intersectObjects(scene.children, true);
+      let gazedEntry = null;
+      for (const hit of centerHits) {
+        if (hit.object.userData.interactiveEntry && hit.distance <= hit.object.userData.interactiveEntry.radius + 0.6) {
+          gazedEntry = hit.object.userData.interactiveEntry;
+          break;
+        }
+      }
+
+      let bestCandidate = gazedEntry;
+      if (!bestCandidate) {
+        let bestScore = Infinity;
+        const camDir = new THREE.Vector3();
+        camera.getWorldDirection(camDir);
+
+        for (const item of interactiveObjects) {
+          const toObj = new THREE.Vector3().subVectors(item.worldPos, camera.position);
+          const dist = toObj.length();
+          if (dist <= item.radius) {
+            toObj.normalize();
+            const dot = camDir.dot(toObj);
+            if (dot > 0.68) {
+              const score = dist * (1.2 - dot);
+              if (score < bestScore) {
+                bestScore = score;
+                bestCandidate = item;
+              }
+            }
+          }
+        }
+      }
+
+      activeTarget = bestCandidate;
+
+      // Apply gentle shake to active/nearby interactive object
+      for (const item of interactiveObjects) {
+        if (item === activeTarget) {
+          const wobble = Math.sin(elapsed * 26 + item.shakePhase);
+          item.mesh.rotation.z = item.baseRot.z + wobble * 0.045;
+          item.mesh.position.y = item.basePos.y + Math.abs(Math.sin(elapsed * 14)) * 0.025;
+        } else {
+          item.mesh.rotation.z += (item.baseRot.z - item.mesh.rotation.z) * 0.2;
+          item.mesh.position.y += (item.basePos.y - item.mesh.position.y) * 0.2;
+        }
+      }
+
+      if (activeTarget) {
+        promptLabelEl.textContent = activeTarget.label;
+        promptEl.classList.remove("hidden");
+        reticleEl.classList.add("active");
+      } else {
+        promptEl.classList.add("hidden");
+        reticleEl.classList.remove("active");
+      }
+    }
+
+    /**
+     * =========================================================================
+     * RICH INTERACTIVE OVERLAYS (JOURNAL, BOOKS, WIN11, R36S GAMES, ALBUMS, TV)
+     * =========================================================================
+     */
+    const modalBackdrop = document.getElementById("modal-backdrop");
+    const modalTitle = document.getElementById("modal-title");
+    const modalIcon = document.getElementById("modal-icon");
+    const modalBody = document.getElementById("modal-body");
+    let activeGameCleanup = null;
+
+    function closeModal() {
+      modalOpen = false;
+      modalBackdrop.classList.add("hidden");
+      modalBody.innerHTML = "";
+      if (activeGameCleanup) {
+        activeGameCleanup();
+        activeGameCleanup = null;
+      }
+    }
+
+    document.getElementById("modal-close-btn").addEventListener("click", closeModal);
+    modalBackdrop.addEventListener("click", (e) => {
+      if (e.target === modalBackdrop) closeModal();
+    });
+
+    document.getElementById("interact-prompt-btn").addEventListener("click", () => {
+      if (activeTarget) openInteractiveModal(activeTarget);
+    });
+
+    function openInteractiveModal(entry) {
+      modalOpen = true;
+      keys.clear();
+      modalBackdrop.classList.remove("hidden");
+      if (activeGameCleanup) {
+        activeGameCleanup();
+        activeGameCleanup = null;
+      }
+
+      switch (entry.type) {
+        case "journal":
+          renderJournalModal(entry.data);
+          break;
+        case "book":
+          renderBookModal(entry.data);
+          break;
+        case "laptop":
+          renderWindows11Modal(entry.data);
+          break;
+        case "r36s":
+          renderR36SCassetteModal(entry.data);
+          break;
+        case "destination":
+          renderDestinationAlbumModal(entry.data);
+          break;
+        case "tv":
+          renderTvVideoModal(entry.data);
+          break;
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // A. BEDSIDE JOURNAL MODAL (Opens external HTML file via iframe + config)
+    // -------------------------------------------------------------------------
+    function renderJournalModal(data) {
+      modalIcon.textContent = "📔";
+      modalTitle.textContent = "Personal Journal";
+      modalBody.innerHTML = `
+        <div class="space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2 p-3 rounded-xl bg-[#f3e8ff] border-2 border-[#4a354f] text-xs sm:text-sm">
+            <div>
+              <strong>Linked File:</strong> <code class="px-1.5 py-0.5 rounded bg-white border border-[#4a354f]">${data.file}</code>
+              <span class="text-[#664b6d] ml-1">(Update <code>PORTFOLIO_CONFIG.journalHtmlFile</code> when ready)</span>
+            </div>
+            <a href="${data.file}" target="_blank" rel="noopener" class="cozy-btn px-3 py-1 text-xs">Open in New Tab ↗</a>
+          </div>
+          <div class="rounded-2xl border-3 border-[#4a354f] overflow-hidden bg-[#fffdf8]" style="border: 3px solid #4a354f; height: 56vh;">
+            <iframe src="${data.file}" title="Personal Journal" class="w-full h-full border-0"></iframe>
+          </div>
+          <p class="text-xs text-[#664b6d] text-center">
+            Tip: Place your <strong>${data.file}</strong> in the same folder as this portfolio file and it will render live inside this frame.
+          </p>
+        </div>
+      `;
+    }
+
+    // -------------------------------------------------------------------------
+    // B. FLIPPABLE 2-PAGE READABLE BOOK MODAL
+    // -------------------------------------------------------------------------
+    function renderBookModal(book) {
+      modalIcon.textContent = "📖";
+      modalTitle.textContent = book.title;
+      let pageIndex = 0;
+
+      function drawSpread() {
+        const leftPage = book.pages[pageIndex];
+        const rightPage = book.pages[pageIndex + 1];
+
+        modalBody.innerHTML = `
+          <div class="flex flex-col items-center">
+            <div class="mb-3 px-3 py-1 rounded-full text-xs font-bold bg-[#ece2fa] border-2 border-[#4a354f]">
+              ${book.category} • Spread ${Math.floor(pageIndex / 2) + 1} of ${Math.ceil(book.pages.length / 2)}
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3 w-full max-w-4xl">
+              <!-- Left Page -->
+              <div class="book-page rounded-2xl p-6 min-h-[330px] flex flex-col justify-between">
+                <div>
+                  <div class="text-xs font-bold uppercase tracking-wider text-[#9c6b8e] mb-2">Page ${pageIndex + 1}</div>
+                  <h3 class="font-display text-xl font-bold text-[#4a354f] mb-3">${leftPage.heading}</h3>
+                  <p class="text-sm sm:text-base leading-relaxed whitespace-pre-line text-[#523b57]">${leftPage.body}</p>
+                </div>
+                <div class="text-right text-xs font-bold text-[#8d6b94] mt-4">— ${pageIndex + 1} —</div>
+              </div>
+
+              <!-- Right Page -->
+              <div class="book-page-right rounded-2xl p-6 min-h-[330px] flex flex-col justify-between">
+                ${
+                  rightPage
+                    ? `<div>
+                        <div class="text-xs font-bold uppercase tracking-wider text-[#9c6b8e] mb-2">Page ${pageIndex + 2}</div>
+                        <h3 class="font-display text-xl font-bold text-[#4a354f] mb-3">${rightPage.heading}</h3>
+                        <p class="text-sm sm:text-base leading-relaxed whitespace-pre-line text-[#523b57]">${rightPage.body}</p>
+                      </div>
+                      <div class="text-right text-xs font-bold text-[#8d6b94] mt-4">— ${pageIndex + 2} —</div>`
+                    : `<div class="h-full flex flex-col items-center justify-center text-center text-[#8d6b94] p-6">
+                        <span class="text-4xl mb-2">🦋</span>
+                        <p class="font-display font-semibold">End of Chapter Notes</p>
+                        <p class="text-xs mt-1">Edit <code>PORTFOLIO_CONFIG.books</code> to add more pages!</p>
+                      </div>`
+                }
+              </div>
+            </div>
+
+            <div class="flex items-center gap-4 mt-5">
+              <button id="prev-page-btn" class="cozy-btn px-4 py-2 text-sm ${pageIndex === 0 ? "opacity-40 pointer-events-none" : ""}">
+                ← Previous Pages
+              </button>
+              <button id="next-page-btn" class="cozy-btn px-4 py-2 text-sm ${pageIndex + 2 >= book.pages.length ? "opacity-40 pointer-events-none" : ""}">
+                Flip Next Pages →
+              </button>
+            </div>
+          </div>
+        `;
+
+        const prevBtn = document.getElementById("prev-page-btn");
+        const nextBtn = document.getElementById("next-page-btn");
+        if (prevBtn) prevBtn.onclick = () => { if (pageIndex >= 2) { pageIndex -= 2; drawSpread(); } };
+        if (nextBtn) nextBtn.onclick = () => { if (pageIndex + 2 < book.pages.length) { pageIndex += 2; drawSpread(); } };
+      }
+
+      drawSpread();
+    }
+
+    // -------------------------------------------------------------------------
+    // C. WORKDESK LAPTOP — WINDOWS 11 DESKTOP & INTERACTIVE PROJECT DEMOS
+    // -------------------------------------------------------------------------
+    function renderWindows11Modal(projects) {
+      modalIcon.textContent = "💻";
+      modalTitle.textContent = "Windows 11 — Hardware & AI Projects";
+
+      let activeProj = projects[0];
+      // Live state for Sims LCD Hairclip demo
+      let needs = { Energy: 82, Focus: 91, Social: 64, Creativity: 96 };
+
+      function renderDesktop() {
+        modalBody.innerHTML = `
+          <div class="rounded-2xl border-3 border-[#4a354f] overflow-hidden flex flex-col justify-between min-h-[470px]"
+               style="border: 3px solid #4a354f; background: linear-gradient(135deg, #a5c8ff 0%, #dfc2ff 50%, #ffcce1 100%);">
+
+            <!-- Desktop Workspace Grid -->
+            <div class="p-4 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-5 flex-1 items-start">
+              <!-- Desktop Shortcut Icons -->
+              <div class="lg:col-span-4 grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-2 gap-3">
+                ${projects.map((p) => `
+                  <button data-proj-id="${p.id}"
+                    class="p-3 rounded-xl text-center transition border-2 ${
+                      activeProj.id === p.id
+                        ? "bg-white/90 border-[#4a354f] shadow-md scale-[1.02]"
+                        : "bg-white/45 hover:bg-white/75 border-transparent"
+                    }">
+                    <div class="text-3xl mb-1">${p.icon}</div>
+                    <div class="text-xs font-bold text-[#2f2336] leading-tight">${p.shortName}</div>
+                  </button>
+                `).join("")}
+              </div>
+
+              <!-- Active Win 11 App Window -->
+              <div class="lg:col-span-8 bg-[#fdf9ff]/95 rounded-2xl border-2 border-[#4a354f] shadow-xl overflow-hidden">
+                <div class="px-4 py-2.5 bg-[#ece2fa] border-b-2 border-[#4a354f] flex items-center justify-between">
+                  <div class="flex items-center gap-2 text-xs sm:text-sm font-bold">
+                    <span>${activeProj.icon}</span>
+                    <span>${activeProj.name}</span>
+                  </div>
+                  <span class="px-2 py-0.5 text-[11px] font-bold rounded-full bg-white border border-[#4a354f]">
+                    ${activeProj.tag}
+                  </span>
+                </div>
+
+                <div class="p-4 sm:p-5 space-y-4">
+                  <p class="text-xs sm:text-sm text-[#573e5e] leading-relaxed">${activeProj.summary}</p>
+
+                  <!-- Interactive Project-Specific Simulator -->
+                  <div id="proj-sim-box" class="p-4 rounded-xl bg-[#f7eefc] border-2 border-[#4a354f]"></div>
+
+                  <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+                    <span class="text-xs text-[#6e5275]">Demo Link: <code>${activeProj.demoUrl}</code></span>
+                    <a href="${activeProj.demoUrl}" target="_blank" rel="noopener" class="cozy-btn px-4 py-1.5 text-xs bg-[#b9d9ff]">
+                      Launch Full Demo ↗
+                    </a>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Centered Windows 11 Taskbar -->
+            <div class="h-11 bg-white/80 backdrop-blur-md border-t-2 border-[#4a354f] px-4 flex items-center justify-between">
+              <div class="text-xs font-bold text-[#4a354f]">24°C Partly Sunny</div>
+              <div class="flex items-center gap-2">
+                <span class="w-6 h-6 rounded-md bg-gradient-to-br from-sky-400 to-indigo-500 inline-block border border-[#4a354f]"></span>
+                ${projects.map((p) => `<span class="text-base px-1">${p.icon}</span>`).join("")}
+              </div>
+              <div class="text-xs font-bold text-[#4a354f]">Win 11 Pro</div>
+            </div>
+          </div>
+        `;
+
+        // Populate Simulator Preview
+        const simBox = document.getElementById("proj-sim-box");
+        if (activeProj.simType === "sims") {
+          simBox.innerHTML = `
+            <div class="flex items-center justify-between mb-2">
+              <span class="font-display font-bold text-sm text-[#3c7a47]">💎 Live LCD Hairclip Needs Panel</span>
+              <button id="boost-needs-btn" class="cozy-btn px-2.5 py-1 text-xs bg-[#c5f0cc]">☕ Drink Matcha (+Needs)</button>
+            </div>
+            <div class="grid grid-cols-2 gap-2.5 text-xs">
+              ${Object.entries(needs).map(([k, val]) => `
+                <div class="bg-white p-2 rounded-lg border border-[#4a354f]">
+                  <div class="flex justify-between font-bold mb-1"><span>${k}</span><span>${val}%</span></div>
+                  <div class="w-full h-2.5 bg-gray-200 rounded-full overflow-hidden">
+                    <div class="h-full ${val > 65 ? "bg-emerald-400" : "bg-amber-400"}" style="width:${val}%"></div>
+                  </div>
+                </div>
+              `).join("")}
+            </div>
+          `;
+          document.getElementById("boost-needs-btn").onclick = () => {
+            needs = { Energy: 98, Focus: 95, Social: 84, Creativity: 100 };
+            renderDesktop();
+          };
+        } else if (activeProj.simType === "cyberdeck") {
+          simBox.innerHTML = `
+            <div class="font-retro text-lg bg-[#23192b] text-[#9df7b6] p-3 rounded-lg border-2 border-[#4a354f]">
+              <div>pi@butterfly-deck:~$ neofetch --mini</div>
+              <div>OS: Raspberry Pi OS Bookworm (64-bit)</div>
+              <div>Display: 4.3" DSI Capacitive Touch (800x480)</div>
+              <div>Battery: 18650 Li-Ion UPS • 89% [4h 20m left]</div>
+              <div>Status: Ready for field coding &amp; serial debugging_</div>
+            </div>
+          `;
+        } else if (activeProj.simType === "aibuddy") {
+          simBox.innerHTML = `
+            <div class="space-y-2 text-xs">
+              <div class="font-bold text-[#4a354f]">🎙️ Whisper → LLM Polish → MongoDB Cloud Pipeline</div>
+              <div class="p-2 rounded bg-white border border-[#4a354f]">
+                <span class="font-bold text-rose-500">Raw Voice:</span> "uh remind me to test the esp32 deep sleep current tomorrow and write that substack draft"
+              </div>
+              <div class="p-2 rounded bg-[#e6f7ea] border border-[#4a354f]">
+                <span class="font-bold text-emerald-700">Polished &amp; Saved to MongoDB:</span> "Action Items: (1) Measure ESP32 deep-sleep current draw. (2) Draft Substack article."
+              </div>
+            </div>
+          `;
+        } else {
+          simBox.innerHTML = `
+            <div class="flex items-center justify-between gap-3 bg-white p-3 rounded-xl border border-[#4a354f]">
+              <div>
+                <div class="font-bold text-sm text-[#4a354f]">💍 NTAG215 Smart Ring Tap Preview</div>
+                <div class="text-xs text-[#664b6d]">Tap phone to ring → Opens LinkedIn + vCard in 0.4s</div>
+              </div>
+              <span class="px-3 py-1 rounded-full bg-[#dcebff] border border-[#4a354f] text-xs font-bold">in /connect</span>
+            </div>
+          `;
+        }
+
+        modalBody.querySelectorAll("[data-proj-id]").forEach((btn) => {
+          btn.onclick = () => {
+            activeProj = projects.find((p) => p.id === btn.getAttribute("data-proj-id"));
+            renderDesktop();
+          };
+        });
+      }
+
+      renderDesktop();
+    }
+
+    // -------------------------------------------------------------------------
+    // D. WORKDESK R36S CONSOLE — MAMUSO.DEV STYLE CASSETTE SHELF + 5 MINI-GAMES
+    // -------------------------------------------------------------------------
+    function renderR36SCassetteModal(games) {
+      modalIcon.textContent = "🕹️";
+      modalTitle.textContent = "R36S Handheld — Game Cassette Deck";
+
+      function showShelf() {
+        if (activeGameCleanup) {
+          activeGameCleanup();
+          activeGameCleanup = null;
+        }
+        modalBody.innerHTML = `
+          <div class="space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <p class="text-xs sm:text-sm text-[#5c4363]">
+                Browse my retro game cartridges below — click any cassette to boot it right in your browser (or launch via itch.io).
+              </p>
+              <div class="flex gap-2">
+                <button id="scroll-cassette-left" class="cozy-btn px-3 py-1 text-xs">◀ Scroll</button>
+                <button id="scroll-cassette-right" class="cozy-btn px-3 py-1 text-xs">Scroll ▶</button>
+              </div>
+            </div>
+
+            <!-- Horizontal Browsable Cassette Deck -->
+            <div id="cassette-track" class="cassette-track rounded-2xl bg-[#352640] border-3 border-[#4a354f]" style="border: 3px solid #4a354f;">
+              ${games.map((g, idx) => `
+                <div data-game-idx="${idx}" class="cassette-card" style="background: ${g.coverBg};">
+                  <!-- Top Cartridge Grip Ridges -->
+                  <div class="h-6 bg-[#2b2233]/15 border-b-2 border-[#2b2233] flex items-center justify-between px-3 text-[10px] font-bold tracking-widest">
+                    <span>R36S-CART-0${idx + 1}</span>
+                    <span>GBA</span>
+                  </div>
+                  <!-- Cover Art Canvas Preview -->
+                  <div class="flex-1 p-3.5 flex flex-col justify-between">
+                    <div>
+                      <span class="inline-block px-2 py-0.5 text-[10px] font-bold rounded bg-white/85 border border-[#2b2233] mb-2">
+                        ${g.badge}
+                      </span>
+                      <h3 class="font-display font-bold text-lg text-[#2b2233] leading-snug">${g.title}</h3>
+                      <p class="text-xs text-[#4a354f] mt-1">${g.subtitle}</p>
+                    </div>
+                    <div class="pt-2 border-t border-[#2b2233]/25 flex items-center justify-between">
+                      <span class="font-retro text-base font-bold text-[#2b2233]">▶ INSERT &amp; PLAY</span>
+                      <span class="text-xs font-bold">★</span>
+                    </div>
+                  </div>
+                </div>
+              `).join("")}
+            </div>
+          </div>
+        `;
+
+        const track = document.getElementById("cassette-track");
+        document.getElementById("scroll-cassette-left").onclick = () => { track.scrollLeft -= 240; };
+        document.getElementById("scroll-cassette-right").onclick = () => { track.scrollLeft += 240; };
+
+        modalBody.querySelectorAll("[data-game-idx]").forEach((card) => {
+          card.onclick = () => {
+            const game = games[Number(card.getAttribute("data-game-idx"))];
+            launchRetroGame(game, showShelf);
+          };
+        });
+      }
+
+      showShelf();
+    }
+
+    // Playable Retro Browser Arcade Runner for Each of the 5 R36S Games!
+    function launchRetroGame(game, onBackToShelf) {
+      modalBody.innerHTML = `
+        <div class="space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <button id="back-to-cassettes" class="cozy-btn px-3 py-1.5 text-xs">← Back to Cassettes</button>
+            <div class="font-display font-bold text-base text-[#4a354f]">${game.title} — ${game.subtitle}</div>
+            <a href="${game.itchUrl}" target="_blank" rel="noopener" class="cozy-btn px-3 py-1.5 text-xs bg-[#ffd7e5]">
+              itch.io Page ↗
+            </a>
+          </div>
+
+          <!-- Retro Handheld Bezel -->
+          <div class="rounded-2xl p-3 sm:p-4 bg-[#352640] border-3 border-[#4a354f] flex flex-col items-center" style="border: 3px solid #4a354f;">
+            <div class="w-full max-w-2xl aspect-[16/10] bg-[#1c1524] rounded-xl border-2 border-[#c9b6e4] overflow-hidden relative">
+              <canvas id="arcade-canvas" class="w-full h-full block"></canvas>
+            </div>
+            <div id="arcade-controls-bar" class="mt-3 flex flex-wrap items-center justify-center gap-2 text-xs text-white"></div>
+          </div>
+        </div>
+      `;
+
+      document.getElementById("back-to-cassettes").onclick = onBackToShelf;
+
+      const gCanvas = document.getElementById("arcade-canvas");
+      const gCtx = gCanvas.getContext("2d");
+      gCanvas.width = 640;
+      gCanvas.height = 400;
+      const bar = document.getElementById("arcade-controls-bar");
+
+      let rafId = null;
+      const gameKeys = new Set();
+      const onKeyDown = (e) => {
+        if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].includes(e.code)) e.preventDefault();
+        gameKeys.add(e.code);
+      };
+      const onKeyUp = (e) => gameKeys.delete(e.code);
+      window.addEventListener("keydown", onKeyDown);
+      window.addEventListener("keyup", onKeyUp);
+
+      activeGameCleanup = () => {
+        if (rafId) cancelAnimationFrame(rafId);
+        window.removeEventListener("keydown", onKeyDown);
+        window.removeEventListener("keyup", onKeyUp);
+      };
+
+      // --- ENGINE 1: PAWFECT WARDROBE (Pet Dress-Up) ---
+      if (game.engine === "pet") {
+        let hat = 0, outfit = 0, bg = 0, petType = 0;
+        const hats = ["None", "Strawberry Beret", "Wizard Hat", "Butterfly Crown"];
+        const outfits = ["None", "Lavender Sweater", "Sailor Scarf", "Star Cape"];
+        const bgs = ["#fce7ef", "#e3f2fd", "#e8f5e9", "#f3e5f5"];
+        const pets = ["Bunny", "Calico Cat", "Shiba Pup"];
+
+        bar.innerHTML = `
+          <button id="pet-species" class="cozy-btn px-3 py-1 text-xs">Pet: Bunny</button>
+          <button id="pet-hat" class="cozy-btn px-3 py-1 text-xs">Hat: None</button>
+          <button id="pet-outfit" class="cozy-btn px-3 py-1 text-xs">Outfit: None</button>
+          <button id="pet-bg" class="cozy-btn px-3 py-1 text-xs">Backdrop</button>
+        `;
+        document.getElementById("pet-species").onclick = (e) => { petType = (petType + 1) % pets.length; e.target.textContent = `Pet: ${pets[petType]}`; };
+        document.getElementById("pet-hat").onclick = (e) => { hat = (hat + 1) % hats.length; e.target.textContent = `Hat: ${hats[hat]}`; };
+        document.getElementById("pet-outfit").onclick = (e) => { outfit = (outfit + 1) % outfits.length; e.target.textContent = `Outfit: ${outfits[outfit]}`; };
+        document.getElementById("pet-bg").onclick = () => { bg = (bg + 1) % bgs.length; };
+
+        let t = 0;
+        function loopPet() {
+          t += 0.05;
+          gCtx.fillStyle = bgs[bg];
+          gCtx.fillRect(0, 0, 640, 400);
+
+          // Stage rug
+          gCtx.fillStyle = "#f4a7c0";
+          gCtx.beginPath();
+          gCtx.ellipse(320, 330, 150, 35, 0, 0, Math.PI * 2);
+          gCtx.fill();
+
+          const bounce = Math.sin(t) * 5;
+          const cx = 320, cy = 225 + bounce;
+
+          // Ears based on species
+          gCtx.fillStyle = petType === 2 ? "#e8b87d" : "#fffaf5";
+          gCtx.strokeStyle = "#4a354f";
+          gCtx.lineWidth = 4;
+          if (petType === 0) {
+            // Bunny ears
+            gCtx.beginPath(); gCtx.ellipse(cx - 28, cy - 88, 14, 42, -0.15, 0, Math.PI * 2); gCtx.fill(); gCtx.stroke();
+            gCtx.beginPath(); gCtx.ellipse(cx + 28, cy - 88, 14, 42, 0.15, 0, Math.PI * 2); gCtx.fill(); gCtx.stroke();
+          } else {
+            // Cat / Pup ears
+            gCtx.beginPath(); gCtx.moveTo(cx - 52, cy - 35); gCtx.lineTo(cx - 35, cy - 85); gCtx.lineTo(cx - 10, cy - 48); gCtx.closePath(); gCtx.fill(); gCtx.stroke();
+            gCtx.beginPath(); gCtx.moveTo(cx + 52, cy - 35); gCtx.lineTo(cx + 35, cy - 85); gCtx.lineTo(cx + 10, cy - 48); gCtx.closePath(); gCtx.fill(); gCtx.stroke();
+          }
+
+          // Body & Head
+          gCtx.beginPath(); gCtx.ellipse(cx, cy + 55, 52, 56, 0, 0, Math.PI * 2); gCtx.fill(); gCtx.stroke();
+          gCtx.beginPath(); gCtx.arc(cx, cy - 15, 56, 0, Math.PI * 2); gCtx.fill(); gCtx.stroke();
+
+          // Cute Face
+          gCtx.fillStyle = "#4a354f";
+          gCtx.beginPath(); gCtx.arc(cx - 20, cy - 18, 6, 0, Math.PI * 2); gCtx.arc(cx + 20, cy - 18, 6, 0, Math.PI * 2); gCtx.fill();
+          gCtx.fillStyle = "#ff9ebb";
+          gCtx.beginPath(); gCtx.ellipse(cx - 32, cy - 5, 10, 6, 0, 0, Math.PI * 2); gCtx.ellipse(cx + 32, cy - 5, 10, 6, 0, 0, Math.PI * 2); gCtx.fill();
+
+          // Outfit
+          if (outfit > 0) {
+            gCtx.fillStyle = outfit === 1 ? "#c9b6e4" : outfit === 2 ? "#8ecae6" : "#ffd166";
+            gCtx.beginPath(); gCtx.ellipse(cx, cy + 58, 53, 44, 0, 0, Math.PI * 2); gCtx.fill(); gCtx.stroke();
+          }
+
+          // Hat
+          if (hat === 1) {
+            gCtx.fillStyle = "#ff6b9d";
+            gCtx.beginPath(); gCtx.ellipse(cx, cy - 66, 36, 16, 0, 0, Math.PI * 2); gCtx.fill(); gCtx.stroke();
+          } else if (hat === 2) {
+            gCtx.fillStyle = "#7b5ea7";
+            gCtx.beginPath(); gCtx.moveTo(cx - 42, cy - 62); gCtx.lineTo(cx, cy - 125); gCtx.lineTo(cx + 42, cy - 62); gCtx.closePath(); gCtx.fill(); gCtx.stroke();
+          } else if (hat === 3) {
+            gCtx.fillStyle = "#ff9ebb";
+            gCtx.beginPath(); gCtx.ellipse(cx - 16, cy - 72, 16, 12, -0.3, 0, Math.PI * 2); gCtx.ellipse(cx + 16, cy - 72, 16, 12, 0.3, 0, Math.PI * 2); gCtx.fill(); gCtx.stroke();
+          }
+
+          gCtx.fillStyle = "#4a354f";
+          gCtx.font = "bold 18px Quicksand, sans-serif";
+          gCtx.fillText(`${pets[petType]} • ${hats[hat]} • ${outfits[outfit]}`, 20, 32);
+          rafId = requestAnimationFrame(loopPet);
+        }
+        loopPet();
+      }
+
+      // --- ENGINE 2: SUNPETAL VALLEY (Solo Farming, Decor, TV Shopping Channel) ---
+      else if (game.engine === "farm") {
+        let gold = 120;
+        let barnAnimals = ["🐔 Clucky"];
+        let houseDecor = "Cozy Floral Rug";
+        const plots = Array.from({ length: 6 }, () => ({ state: 0, growth: 0 })); // 0=empty, 1=planted, 2=ripe
+        let tvOpen = false;
+
+        bar.innerHTML = `
+          <button id="farm-plant" class="cozy-btn px-2.5 py-1 text-xs">🌱 Plant &amp; Water</button>
+          <button id="farm-harvest" class="cozy-btn px-2.5 py-1 text-xs">🧺 Harvest (+40G)</button>
+          <button id="farm-expand" class="cozy-btn px-2.5 py-1 text-xs">🏡 Upgrade Decor (60G)</button>
+          <button id="farm-tv" class="cozy-btn px-2.5 py-1 text-xs bg-[#fde68a]">📺 TV Animal Shop</button>
+        `;
+
+        document.getElementById("farm-plant").onclick = () => {
+          plots.forEach((p) => { if (p.state === 0) { p.state = 1; p.growth = 0; } });
+        };
+        document.getElementById("farm-harvest").onclick = () => {
+          plots.forEach((p) => { if (p.state === 2) { p.state = 0; p.growth = 0; gold += 40; } });
+        };
+        document.getElementById("farm-expand").onclick = () => {
+          if (gold >= 60) {
+            gold -= 60;
+            houseDecor = houseDecor === "Cozy Floral Rug" ? "Sunroom + Lavender Porch" : "Expanded Cottage + Greenhouse";
+          }
+        };
+        document.getElementById("farm-tv").onclick = () => {
+          tvOpen = !tvOpen;
+          if (tvOpen && gold >= 50) {
+            gold -= 50;
+            const choices = ["🐄 Strawberry Cow", "🐑 Cloud Sheep", "🦆 Pond Duck"];
+            barnAnimals.push(choices[barnAnimals.length % choices.length]);
+          }
+        };
+
+        function loopFarm() {
+          gCtx.fillStyle = "#b7e4c7";
+          gCtx.fillRect(0, 0, 640, 400);
+
+          // Cottage
+          gCtx.fillStyle = "#fdf0d5";
+          gCtx.fillRect(36, 55, 175, 120);
+          gCtx.fillStyle = "#f49ebb";
+          gCtx.beginPath(); gCtx.moveTo(26, 55); gCtx.lineTo(123, 12); gCtx.lineTo(220, 55); gCtx.closePath(); gCtx.fill();
+
+          // Soil Plots
+          plots.forEach((p, idx) => {
+            if (p.state === 1) {
+              p.growth += 0.45;
+              if (p.growth >= 100) p.state = 2;
+            }
+            const px = 260 + (idx % 3) * 115;
+            const py = 95 + Math.floor(idx / 3) * 115;
+            gCtx.fillStyle = "#8d6e63";
+            gCtx.fillRect(px, py, 92, 92);
+            if (p.state === 1) {
+              gCtx.fillStyle = "#52b788";
+              gCtx.beginPath(); gCtx.arc(px + 46, py + 46, 10 + (p.growth / 100) * 16, 0, Math.PI * 2); gCtx.fill();
+            } else if (p.state === 2) {
+              gCtx.fillStyle = "#ff758f";
+              gCtx.beginPath(); gCtx.arc(px + 46, py + 46, 28, 0, Math.PI * 2); gCtx.fill();
+            }
+          });
+
+          gCtx.fillStyle = "#2d3a3a";
+          gCtx.font = "bold 16px Quicksand, sans-serif";
+          gCtx.fillText(`Gold: ${gold}G | Cottage: ${houseDecor}`, 24, 345);
+          gCtx.fillText(`Barn Animals: ${barnAnimals.join(", ")}`, 24, 372);
+          if (tvOpen) {
+            gCtx.fillStyle = "rgba(74, 53, 79, 0.9)";
+            gCtx.fillRect(36, 195, 195, 110);
+            gCtx.fillStyle = "#fff";
+            gCtx.font = "bold 13px Quicksand, sans-serif";
+            gCtx.fillText("📺 TV SHOPPING CHANNEL", 46, 222);
+            gCtx.fillText("Delivered new animal!", 46, 248);
+            gCtx.fillText("Zero social meters—just", 46, 272);
+            gCtx.fillText("pure cozy farming!", 46, 292);
+          }
+          rafId = requestAnimationFrame(loopFarm);
+        }
+        loopFarm();
+      }
+
+      // --- ENGINE 3: STARCOIN DASH (Super Mario Style Coin Platformer) ---
+      else if (game.engine === "coin") {
+        bar.innerHTML = `<span class="text-xs font-bold">Use ← → to Run &amp; ↑ / Space to Jump! Collect all coins!</span>`;
+        const hero = { x: 50, y: 290, vx: 0, vy: 0, onGround: false };
+        const platforms = [
+          { x: 0, y: 340, w: 640, h: 60 },
+          { x: 140, y: 255, w: 120, h: 18 },
+          { x: 320, y: 190, w: 130, h: 18 },
+          { x: 480, y: 250, w: 120, h: 18 }
+        ];
+        const coins = [
+          { x: 180, y: 220, got: false }, { x: 220, y: 220, got: false },
+          { x: 365, y: 155, got: false }, { x: 405, y: 155, got: false },
+          { x: 530, y: 215, got: false }
+        ];
+        let score = 0;
+
+        function loopCoin() {
+          if (gameKeys.has("ArrowLeft")) hero.vx = -4.2;
+          else if (gameKeys.has("ArrowRight")) hero.vx = 4.2;
+          else hero.vx *= 0.8;
+
+          if ((gameKeys.has("ArrowUp") || gameKeys.has("Space")) && hero.onGround) {
+            hero.vy = -10.5;
+            hero.onGround = false;
+          }
+
+          hero.vy += 0.48;
+          hero.x = Math.max(10, Math.min(600, hero.x + hero.vx));
+          hero.y += hero.vy;
+          hero.onGround = false;
+
+          for (const p of platforms) {
+            if (hero.x + 26 > p.x && hero.x < p.x + p.w && hero.y + 32 >= p.y && hero.y + 32 <= p.y + p.h + 12 && hero.vy >= 0) {
+              hero.y = p.y - 32;
+              hero.vy = 0;
+              hero.onGround = true;
+            }
+          }
+
+          gCtx.fillStyle = "#bde0fe";
+          gCtx.fillRect(0, 0, 640, 400);
+
+          gCtx.fillStyle = "#7ca382";
+          platforms.forEach((p) => gCtx.fillRect(p.x, p.y, p.w, p.h));
+
+          coins.forEach((c) => {
+            if (!c.got && Math.hypot(hero.x + 14 - c.x, hero.y + 16 - c.y) < 26) {
+              c.got = true;
+              score += 100;
+            }
+            if (!c.got) {
+              gCtx.fillStyle = "#ffd166";
+              gCtx.beginPath(); gCtx.arc(c.x, c.y, 11, 0, Math.PI * 2); gCtx.fill();
+            }
+          });
+
+          gCtx.fillStyle = "#ff6b9d";
+          gCtx.fillRect(hero.x, hero.y, 28, 32);
+
+          gCtx.fillStyle = "#4a354f";
+          gCtx.font = "bold 18px Quicksand, sans-serif";
+          gCtx.fillText(`STARCOINS: ${score}`, 20, 32);
+          rafId = requestAnimationFrame(loopCoin);
+        }
+        loopCoin();
+      }
+
+      // --- ENGINE 4: COZY KITCHEN RUSH (Cooking Assembly Game) ---
+      else if (game.engine === "cook") {
+        const recipes = [
+          { name: "Strawberry Matcha Bento", steps: ["🍚 Rice", "🍵 Matcha", "🍓 Berry"] },
+          { name: "Lavender Honey Tart", steps: ["🥐 Crust", "🍯 Honey", "💜 Lavender"] }
+        ];
+        let rIdx = 0, stepIdx = 0, plated = 0;
+        bar.innerHTML = `
+          <button data-ing="🍚 Rice" class="cozy-btn px-2.5 py-1 text-xs">🍚 Rice</button>
+          <button data-ing="🍵 Matcha" class="cozy-btn px-2.5 py-1 text-xs">🍵 Matcha</button>
+          <button data-ing="🍓 Berry" class="cozy-btn px-2.5 py-1 text-xs">🍓 Berry</button>
+          <button data-ing="🥐 Crust" class="cozy-btn px-2.5 py-1 text-xs">🥐 Crust</button>
+          <button data-ing="🍯 Honey" class="cozy-btn px-2.5 py-1 text-xs">🍯 Honey</button>
+          <button data-ing="💜 Lavender" class="cozy-btn px-2.5 py-1 text-xs">💜 Lavender</button>
+        `;
+        bar.querySelectorAll("[data-ing]").forEach((b) => {
+          b.onclick = () => {
+            const pick = b.getAttribute("data-ing");
+            if (pick === recipes[rIdx].steps[stepIdx]) {
+              stepIdx++;
+              if (stepIdx >= recipes[rIdx].steps.length) {
+                plated++;
+                stepIdx = 0;
+                rIdx = (rIdx + 1) % recipes.length;
+              }
+            }
+          };
+        });
+
+        function loopCook() {
+          gCtx.fillStyle = "#fff1e6";
+          gCtx.fillRect(0, 0, 640, 400);
+
+          // Plate
+          gCtx.fillStyle = "#ffffff";
+          gCtx.strokeStyle = "#4a354f";
+          gCtx.lineWidth = 4;
+          gCtx.beginPath(); gCtx.arc(320, 230, 95, 0, Math.PI * 2); gCtx.fill(); gCtx.stroke();
+
+          gCtx.fillStyle = "#4a354f";
+          gCtx.font = "bold 20px Quicksand, sans-serif";
+          gCtx.fillText(`Order: ${recipes[rIdx].name} | Plated: ${plated}`, 24, 38);
+          gCtx.font = "bold 16px Quicksand, sans-serif";
+          gCtx.fillText(`Recipe Steps: ${recipes[rIdx].steps.join("  →  ")}`, 24, 70);
+          gCtx.fillText(`Added so far: ${recipes[rIdx].steps.slice(0, stepIdx).join(" + ") || "Empty Plate"}`, 220, 235);
+          rafId = requestAnimationFrame(loopCook);
+        }
+        loopCook();
+      }
+
+      // --- ENGINE 5: SKYWING INTERCEPTOR (Shoot Enemy Freighter Jets) ---
+      else if (game.engine === "jet") {
+        bar.innerHTML = `<span class="text-xs font-bold">← → Steer Jet • Spacebar Fire Lasers at Enemy Freighters!</span>`;
+        const ship = { x: 300, y: 340 };
+        const bullets = [];
+        const freighters = [];
+        let cooldown = 0, destroyed = 0, frame = 0;
+
+        function loopJet() {
+          frame++;
+          if (gameKeys.has("ArrowLeft")) ship.x = Math.max(25, ship.x - 5.5);
+          if (gameKeys.has("ArrowRight")) ship.x = Math.min(615, ship.x + 5.5);
+          if (cooldown > 0) cooldown--;
+          if (gameKeys.has("Space") && cooldown === 0) {
+            bullets.push({ x: ship.x, y: ship.y - 18 });
+            cooldown = 12;
+          }
+
+          if (frame % 65 === 0) {
+            freighters.push({ x: 60 + Math.random() * 520, y: -30, hp: 2 });
+          }
+
+          gCtx.fillStyle = "#241934";
+          gCtx.fillRect(0, 0, 640, 400);
+
+          // Bullets
+          gCtx.fillStyle = "#ff9ebb";
+          for (let i = bullets.length - 1; i >= 0; i--) {
+            bullets[i].y -= 8;
+            gCtx.fillRect(bullets[i].x - 3, bullets[i].y, 6, 14);
+            if (bullets[i].y < -20) bullets.splice(i, 1);
+          }
+
+          // Enemy Freighter Jets
+          for (let i = freighters.length - 1; i >= 0; i--) {
+            const f = freighters[i];
+            f.y += 1.6;
+            gCtx.fillStyle = "#c9b6e4";
+            gCtx.fillRect(f.x - 34, f.y - 16, 68, 32);
+            gCtx.fillStyle = "#ff6b6b";
+            gCtx.fillRect(f.x - 16, f.y - 22, 32, 44);
+
+            for (let b = bullets.length - 1; b >= 0; b--) {
+              if (Math.abs(bullets[b].x - f.x) < 36 && Math.abs(bullets[b].y - f.y) < 22) {
+                bullets.splice(b, 1);
+                f.hp--;
+                if (f.hp <= 0) {
+                  freighters.splice(i, 1);
+                  destroyed++;
+                  break;
+                }
+              }
+            }
+            if (f && f.y > 430) freighters.splice(i, 1);
+          }
+
+          // Player Fighter Jet
+          gCtx.fillStyle = "#93bc99";
+          gCtx.beginPath();
+          gCtx.moveTo(ship.x, ship.y - 22);
+          gCtx.lineTo(ship.x - 24, ship.y + 18);
+          gCtx.lineTo(ship.x + 24, ship.y + 18);
+          gCtx.closePath();
+          gCtx.fill();
+
+          gCtx.fillStyle = "#fff";
+          gCtx.font = "bold 18px Quicksand, sans-serif";
+          gCtx.fillText(`FREIGHTERS DOWNED: ${destroyed}`, 20, 32);
+          rafId = requestAnimationFrame(loopJet);
+        }
+        loopJet();
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // E. DESTINATION PHOTO ALBUM VIEWER MODAL
+    // -------------------------------------------------------------------------
+    function renderDestinationAlbumModal(dest) {
+      modalIcon.textContent = "📸";
+      modalTitle.textContent = `${dest.name} — Travel Photo Album`;
+      let photoIdx = 0;
+
+      function drawPhoto() {
+        const photo = dest.photos[photoIdx];
+        const [c1, c2, c3] = photo.palette;
+
+        modalBody.innerHTML = `
+          <div class="space-y-4 max-w-3xl mx-auto">
+            <div class="text-center">
+              <p class="text-sm font-semibold text-[#664b6d]">${dest.subtitle}</p>
+            </div>
+
+            <!-- Photo Frame Display (Supports real photo.url if added to PORTFOLIO_CONFIG) -->
+            <div class="rounded-2xl border-3 border-[#4a354f] overflow-hidden shadow-lg" style="border: 3px solid #4a354f;">
+              ${
+                photo.url
+                  ? `<img src="${photo.url}" alt="${photo.caption}" class="w-full h-72 sm:h-80 object-cover" />`
+                  : `<div class="w-full h-72 sm:h-80 flex flex-col items-center justify-center p-6 text-center relative"
+                          style="background: linear-gradient(135deg, ${c1} 0%, ${c2} 55%, ${c3} 100%);">
+                       <div class="px-4 py-2 rounded-2xl bg-white/85 border-2 border-[#4a354f] shadow">
+                         <div class="font-display font-bold text-xl text-[#4a354f]">${dest.name} • Postcard #${photoIdx + 1}</div>
+                         <div class="text-xs text-[#664b6d] mt-1">Add <code>url: "your-photo.jpg"</code> in <code>PORTFOLIO_CONFIG.destinations</code></div>
+                       </div>
+                     </div>`
+              }
+              <div class="p-4 bg-[#fff8fb] border-t-2 border-[#4a354f] flex flex-wrap items-center justify-between gap-2">
+                <span class="font-semibold text-sm text-[#4a354f]">${photo.caption}</span>
+                <span class="text-xs font-bold px-2.5 py-1 rounded-full bg-[#ece2fa] border border-[#4a354f]">
+                  Photo ${photoIdx + 1} of ${dest.photos.length}
+                </span>
+              </div>
+            </div>
+
+            <div class="flex items-center justify-center gap-3">
+              <button id="album-prev" class="cozy-btn px-4 py-2 text-xs sm:text-sm">← Prev Photo</button>
+              <button id="album-next" class="cozy-btn px-4 py-2 text-xs sm:text-sm">Next Photo →</button>
+            </div>
+          </div>
+        `;
+
+        document.getElementById("album-prev").onclick = () => {
+          photoIdx = (photoIdx - 1 + dest.photos.length) % dest.photos.length;
+          drawPhoto();
+        };
+        document.getElementById("album-next").onclick = () => {
+          photoIdx = (photoIdx + 1) % dest.photos.length;
+          drawPhoto();
+        };
+      }
+
+      drawPhoto();
+    }
+
+    // -------------------------------------------------------------------------
+    // F. INTERACTIVE TV — YOUTUBE INTRODUCTION VIDEO PLAYER
+    // -------------------------------------------------------------------------
+    function renderTvVideoModal(data) {
+      modalIcon.textContent = "📺";
+      modalTitle.textContent = data.title;
+      modalBody.innerHTML = `
+        <div class="space-y-4 max-w-3xl mx-auto">
+          <div class="rounded-2xl overflow-hidden border-3 border-[#4a354f] bg-black aspect-video" style="border: 3px solid #4a354f;">
+            <iframe
+              class="w-full h-full"
+              src="https://www.youtube.com/embed/${data.videoId}?autoplay=1&rel=0"
+              title="Introduction Video"
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+              allowfullscreen>
+            </iframe>
+          </div>
+          <div class="p-3 rounded-xl bg-[#f7eefc] border-2 border-[#4a354f] text-xs text-[#5c4363] flex flex-wrap items-center justify-between gap-2">
+            <span>Swap <code>PORTFOLIO_CONFIG.tvYoutubeVideoId</code> with your own YouTube intro video ID anytime.</span>
+            <a href="https://www.youtube.com/watch?v=${data.videoId}" target="_blank" rel="noopener" class="cozy-btn px-3 py-1 text-xs">
+              Open on YouTube ↗
+            </a>
+          </div>
+        </div>
+      `;
+    }
+
+    /**
+     * =========================================================================
+     * UI BUTTONS, RESIZE & MAIN ANIMATION LOOP
+     * =========================================================================
+     */
+    document.getElementById("enter-room-btn").addEventListener("click", () => {
+      document.getElementById("welcome-overlay").classList.add("hidden");
+    });
+
+    document.getElementById("toggle-hud-btn").addEventListener("click", (e) => {
+      const body = document.getElementById("hud-body");
+      const hidden = body.classList.toggle("hidden");
+      e.target.textContent = hidden ? "Show" : "Hide";
+    });
+
+    const quickJumpMenu = document.getElementById("quick-jump-menu");
+    document.getElementById("quick-jump-toggle").addEventListener("click", () => {
+      quickJumpMenu.classList.toggle("hidden");
+    });
+
+    quickJumpMenu.querySelectorAll("[data-spot]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const spot = quickSpots[btn.getAttribute("data-spot")];
+        if (spot) {
+          player.x = spot.x;
+          player.z = spot.z;
+          player.yaw = spot.yaw;
+          player.pitch = -0.05;
+        }
+        quickJumpMenu.classList.add("hidden");
+      });
+    });
+
+    window.addEventListener("resize", () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    window.onload = function () {
+      const clock = new THREE.Clock();
+      function animate() {
+        requestAnimationFrame(animate);
+        const dt = Math.min(clock.getDelta(), 0.05);
+        const elapsed = clock.elapsedTime;
+        updatePlayerAndProximity(dt, elapsed);
+        renderer.render(scene, camera);
+      }
+      animate();
+    };
+  </script>
+</body>
+</html>
